@@ -13,6 +13,7 @@
     <section class="intro"><p class="eyebrow">RULES → PUZZLE</p><h1>ルールを選んで、<br>ひとつの問題に。</h1>
       <p>同じ盤面にルールを重ねて、唯一解のある小さなパズルを生成します。</p></section>
     <div class="workspace">
+      <details id="recipe-editor" open><summary>ルール・生成設定を編集</summary>
       <form id="recipe-form" aria-busy="true">
         <fieldset id="recipe-fields" disabled>
         <section class="panel"><h2><span>01</span> 盤面と生成条件</h2>
@@ -37,10 +38,11 @@
           <button id="load-shared-settings" type="button" hidden>URLの設定を読み込む（現在の問題・回答は消えます）</button></div>
         <button class="primary" id="generate" type="submit" disabled>この組合せで生成する →</button>
         </fieldset>
-      </form>
+      </form></details>
       <section class="panel result" aria-labelledby="preview-title">
         <div class="result-heading"><h2 id="preview-title">盤面プレビュー</h2><span id="shape" class="badge"></span></div>
         <p id="plan-note" class="note">ルールの宣言を読み込み中…</p>
+        <button type="button" id="board-size" aria-pressed="false">原寸で表示</button>
         <div id="board" class="board" role="region" tabindex="0" aria-label="パズル盤面"></div>
         <section id="generated-rules" aria-labelledby="generated-rules-title" hidden>
           <h3 id="generated-rules-title">この問題のルール</h3>

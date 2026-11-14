@@ -39,6 +39,27 @@ $('board').addEventListener('focusin', event => {
   if (event.target instanceof HTMLElement && event.target.matches('.cell:focus-visible, .edge:focus-visible'))
     event.target.scrollIntoView({block:'nearest', inline:'nearest'});
 });
+// Fit the complete board, including room borders and outside clues. Keep the
+// original dimensions available for dense clues and larger touch targets.
+let actualBoardSize = false;
+function fitBoard() {
+  const board = $('board'), table = board.querySelector('table');
+  if (!table) return;
+  table.classList.toggle('fit-board', !actualBoardSize);
+  table.style.zoom = '1';
+  const naturalWidth = table.getBoundingClientRect().width;
+  const scale = actualBoardSize ? 1 : Math.min(1, board.clientWidth / naturalWidth);
+  table.style.zoom = String(scale);
+  if (!actualBoardSize) board.scrollLeft = 0;
+}
+$('board-size').addEventListener('click', () => {
+  actualBoardSize = !actualBoardSize;
+  $('board-size').setAttribute('aria-pressed', String(actualBoardSize));
+  $('board-size').textContent = actualBoardSize ? '全体を表示' : '原寸で表示';
+  fitBoard();
+});
+new ResizeObserver(fitBoard).observe($('board'));
+new MutationObserver(fitBoard).observe($('board'), {childList:true});
 class GridInputError extends Error {}
 function rejectUnsupportedUi() {
   plan = undefined; clearArtifact(); $('board').replaceChildren(); $('generate').disabled = true;
@@ -230,6 +251,7 @@ function renderBoard(reveal = false) {
   if (channels.has('component-areas')) table.classList.add('component-area-board');
   if (channels.has('neighbor-counts') && ['numbers','sight-counts','island-areas'].some(c => channels.has(c))) table.classList.add('multi-numeric-board');
   if (channels.has('component-counts') && ['numbers','sight-counts','island-areas','neighbor-counts'].some(c => channels.has(c))) table.classList.add('dense-numeric-board');
+  if (['numbers','sight-counts','island-areas','neighbor-counts','component-counts','orthogonal-counts','black-runs','component-areas'].filter(c => channels.has(c)).length <= 1) table.classList.add('simple-numeric-board');
   const values = artifact?.clues || [];
   const rowCounts = new Map(values.filter(c => c.type === 'row-count').map(c => [c.row, c.count]));
   const colCounts = new Map(values.filter(c => c.type === 'column-count').map(c => [c.col, c.count]));
@@ -498,6 +520,11 @@ form.addEventListener('invalid', event => {
 form.addEventListener('input', () => {$('share-url').value = ''; $('share-status').textContent = ''; cancelPendingShare(); ++settingsRevision; clearTimeout(timer); ++revision; clearArtifact(); $('generate').disabled = true; $('retry-plan').hidden = true;
   timer = setTimeout(refresh, 120);});
 function installPuzzle(request, result, restored = false) {
+  if (restored) {
+    document.body.classList.add('play-first');
+    $('recipe-editor').open = false;
+    requestAnimationFrame(() => document.querySelector('.result').scrollIntoView({block:'start'}));
+  }
 $('retry-plan').hidden = true;
 $('download').disabled = restored;
 $('download-note').hidden = !restored;
@@ -795,6 +822,7 @@ $('share-puzzle').addEventListener('click', async () => {
 window.addEventListener('hashchange', () => {
   if (!catalogReady) return; // Initial loading reads the latest location.
   ++shareNavigation; sharePending = false;
+  $('recipe-editor').open = true;
   $('share-url').value = ''; $('share-status').textContent = '';
   $('load-shared-settings').hidden = !location.hash;
   labelSharedLoad(location.hash);

@@ -12,10 +12,10 @@ async function expectContainedPage(page) {
 for (const input of ['mouse', 'touch']) test.describe(`${input} on a partly covered cell`, () => {
   test.use({hasTouch:true});
   test('a tap changes the intended cell exactly once', async ({page}) => {
-    const side = 8;
+    const side = 10;
     await page.setViewportSize({width:390, height:844});
-    await page.goto('/'); await expect(page.locator('#generate')).toBeEnabled();
-    await page.locator('#rows').fill('8'); await page.locator('#cols').fill('8');
+    await page.goto('/'); await page.locator('#board-size').click(); await expect(page.locator('#generate')).toBeEnabled();
+    await page.locator('#rows').fill('10'); await page.locator('#cols').fill('10');
     await page.getByLabel('白マスをつなぐ', {exact:true}).uncheck();
     await page.getByLabel('黒マス数', {exact:true}).fill('0');
     await expect(page.locator('#generate')).toBeEnabled();
@@ -59,7 +59,7 @@ async function expectBothBoardEndsReachable(page, targets) {
 for (const width of [320, 390, 760, 800, 1280]) {
   test(`board families stay contained at ${width}px`, async ({page}) => {
     await page.setViewportSize({width, height: 844});
-    await page.goto('/');
+    await page.goto('/'); await page.locator('#board-size').click();
     await expect(page.locator('#generate')).toBeEnabled();
     for (const side of [8, 10]) {
       await page.locator('#rows').fill(String(side));
@@ -109,7 +109,7 @@ for (const width of [320, 390, 760, 800, 1280]) {
 for (const [side, width] of [[8,390], [10,320]]) {
 test(`a ${side}x${side} generated board remains scrollable and operable at ${width}px`, async ({page}) => {
   await page.setViewportSize({width, height:844});
-  await page.goto('/');
+  await page.goto('/'); await page.locator('#board-size').click();
   await expect(page.locator('#generate')).toBeEnabled();
   await page.locator('#rows').fill(String(side)); await page.locator('#cols').fill(String(side));
   await page.getByLabel('白マスをつなぐ', {exact:true}).uncheck();

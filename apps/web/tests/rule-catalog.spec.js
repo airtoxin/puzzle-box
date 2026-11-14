@@ -119,6 +119,8 @@ test('loading a shared puzzle during a search keeps selected rules visible', asy
   await expect(page.locator('#actions')).toBeVisible({timeout:45000});
   await expect(page.locator('#share-status')).toContainText('読み込みました');
   await expect(search).toHaveValue('不一致xyz');
+  await expect(page.locator('#recipe-editor')).not.toHaveAttribute('open', '');
+  await page.locator('#recipe-editor > summary').click();
   await expect(page.locator('[data-rule-id="count"]')).toBeVisible();
   await expect(page.locator('[data-rule-id="count"] input[type=checkbox]')).toBeChecked();
 });
