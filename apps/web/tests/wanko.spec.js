@@ -53,3 +53,40 @@ test('mobile: reroll and skip while solving without calling generation', async (
   expect(generates).toBe(0);
   expect(failures).toEqual([]);
 });
+
+test('fixed cell styling keeps its glyph and dimensions aligned with entered cells', async ({page}) => {
+  await page.setViewportSize({width:390, height:844});
+  // Select the first verified bank board, regardless of the randomized deck.
+  await page.addInitScript(() => { Math.random = () => 0; });
+  await page.goto('/');
+  await page.getByRole('button', {name:'次のパズル'}).click();
+  const fixed = page.locator('#board .cell.fixed').first();
+  await expect(fixed).toBeDisabled();
+  await expect(fixed).toHaveAccessibleName(/固定ヒント/);
+  const label = await page.locator('#board .cell[data-value="-1"]').first().getAttribute('aria-label');
+  const cellPosition = label.split(':')[0];
+  const enteredCell = page.locator(`#board .cell[aria-label^="${cellPosition}:"]`);
+  await enteredCell.click();
+  if (await fixed.getAttribute('data-value') === '1') await enteredCell.click();
+  const measure = el => {
+    const cs = getComputedStyle(el), bounds = el.getBoundingClientRect();
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    const glyph = range.getBoundingClientRect();
+    return {glyph:el.textContent, height:bounds.height, width:bounds.width, border:cs.borderLeftWidth,
+      inset:cs.boxShadow, dot:getComputedStyle(el, '::after').content,
+      x:glyph.left + glyph.width / 2 - bounds.left,
+      y:glyph.top + glyph.height / 2 - bounds.top};
+  };
+  const given = await fixed.evaluate(measure);
+  const entered = await enteredCell.evaluate(measure);
+  expect(given.dot).toBe('none');
+  expect(given.inset).not.toBe('none');
+  expect(entered.inset).toBe('none');
+  expect(given.glyph).toBe(entered.glyph);
+  expect(given.border).toBe(entered.border);
+  expect(given.width).toBeCloseTo(entered.width, 0);
+  expect(given.height).toBeCloseTo(entered.height, 0);
+  expect(given.x).toBeCloseTo(entered.x, 0);
+  expect(given.y).toBeCloseTo(entered.y, 0);
+});

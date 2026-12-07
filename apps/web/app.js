@@ -552,7 +552,7 @@ for (const clue of result.clues) {
   else continue;
   input[index] = value; fixed.add(index);
 }
-$('entry-note').textContent = isCoupled() ? 'セルは未入力 → 白 → 黒、辺は未入力 → 線なし（×）→ 線あり。両方を入力してください。固定ヒントは変更できません。' : isLoop ? '辺を押すと、未入力 → 線なし（×）→ 線ありの順に切り替わります。固定ヒントは変更できません。' : '未知のマスを押すと、未入力 → 白 → 黒の順に切り替わります。固定ヒントは変更できません。';
+$('entry-note').textContent = isCoupled() ? 'セルは未入力 → 白 → 黒、辺は未入力 → 線なし（×）→ 線あり。両方を入力してください。太い枠は固定ヒントで変更できません。' : isLoop ? '辺を押すと、未入力 → 線なし（×）→ 線ありの順に切り替わります。固定ヒントは変更できません。' : '未知のマスを押すと、未入力 → 白 → 黒の順に切り替わります。太い枠は固定ヒントで変更できません。';
 renderBoard(); renderGeneratedRules(request, result.clues); $('actions').hidden = false;
 }
 form.addEventListener('submit', async event => {

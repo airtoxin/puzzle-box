@@ -302,15 +302,23 @@ td {
   opacity:1;
 }
 
+/* Fixed colors use the same glyph positions and border metrics as entered colors. */
 .cell.fixed {
-  border:3px solid #b2803f;
+  border-color:#925823;
+  box-shadow:inset 0 0 0 1.5px #925823;
 }
 
-.cell.fixed::after {
-  content:"•";
-  position:relative;
-  font-size:.65rem;
-  margin-left:2px;
+.cell.fixed[data-value="0"] {
+  background:#faf0dd;
+}
+
+.cell.fixed[data-value="1"] {
+  border-color:#213c33;
+  box-shadow:inset 0 0 0 2px #e4b776;
+}
+
+@media (forced-colors:active) {
+  .cell.fixed {outline:2px solid CanvasText; outline-offset:-4px;}
 }
 
 .numbered-cell {position:relative;}
@@ -323,14 +331,11 @@ td {
 .mixed-numeric-givens .sight-number {position:absolute; left:1px; top:1px; font-size:.6rem;}
 .neighbor-number {font-size:.8rem;}
 .mixed-neighbor-number .neighbor-number {position:absolute; left:1px; bottom:0; font-size:.55rem; line-height:1.2;}
-.neighbor-numbered.fixed::after {display:none;}
 .multi-numeric-board .cell {width:48px; height:48px;}
 .component-number {display:inline-block; font-size:.8rem; border:1px solid currentColor; border-radius:50%; padding:0 2px; line-height:1.3;}
 .mixed-component-number .component-number {position:absolute; right:1px; bottom:0; font-size:.55rem;}
 .mixed-component-number .cell-mark {right:auto; left:50%; transform:translateX(-50%);}
-.component-numbered.fixed::after {display:none;}
 .dense-numeric-board .cell {width:60px; height:60px;}
-.numbered-cell.fixed::after {position:absolute; left:2px; bottom:0; margin:0;}
 
 .loop-board {border-spacing:3px; text-align:center;}
 .coupled-board {text-align:center;}
@@ -442,7 +447,6 @@ footer {
 .component-area-numbered .area-number {position:absolute; right:1px; top:1px; font-size:.6rem;}
 .component-area-numbered .neighbor-number {position:absolute; left:1px; bottom:0; font-size:.55rem; line-height:1.2;}
 .component-area-numbered .component-number {position:absolute; right:1px; bottom:0; font-size:.55rem;}
-.component-area-numbered.fixed::after {display:none;}
 .component-area-numbered .cell-mark {left:50%; right:auto; transform:translateX(-50%);}
 
 /* A color-free count can coexist with seven other numeric meanings. Flow
@@ -453,7 +457,6 @@ footer {
 .orthogonal-count-board .numbered-cell .run-number {grid-column:1 / -1;}
 .orthogonal-count-board .numbered-cell > .orthogonal-number:first-child:nth-last-child(2) {grid-column:1 / -1; font-size:1rem;}
 .orthogonal-count-board .numbered-cell .cell-mark {display:block; position:absolute; left:50%; right:auto; bottom:1px; transform:translateX(-50%); font-size:.65rem;}
-.orthogonal-count-board .numbered-cell.fixed::after {display:none;}
 
 #generated-rules { margin: 1.25rem 0; padding: 1rem; border: 1px solid #ddd; border-radius: 0.6rem; overflow-wrap: anywhere; }
 #generated-rules h3 { margin: 0 0 0.75rem; font-size: 1rem; }
