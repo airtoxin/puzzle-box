@@ -1,3 +1,4 @@
+import {WankoDeck} from './wanko.js';
 import {nextShadingStep} from './next-shading-step.js';
 import {UnsupportedUiError, canonicalRunClues, assertRenderablePlan, assertRenderableClues} from './plan-contract.js';
 
@@ -137,6 +138,7 @@ async function post(path, data) {
   return fetchJsonWithTimeout(path, options, (budget + 15) * 1000);
 }
 function clearArtifact() {
+  wankoCurrent = undefined; $('wanko-same').hidden = true; $('wanko-label').textContent = '';
   resetHistory(); clearNextStep();
   $('puzzle-url').value = ''; $('puzzle-share-status').textContent = '';
   artifact = undefined; $('generated-rules').hidden = true; $('generated-rules-list').replaceChildren(); $('generated-clues-list').replaceChildren(); $('generated-clues').hidden = true; $('actions').hidden = true; $('answer-status').textContent = '';
@@ -625,7 +627,7 @@ $('download').addEventListener('click', () => {
   const link = node('a'); link.href = url; link.download = 'puzzle.json'; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
 });
 async function loadCatalog() {
-  catalogReady = false;
+  catalogReady = false; $('wanko-next').disabled = true;
   $('retry-catalog').hidden = true;
   $('recipe-fields').disabled = true; form.setAttribute('aria-busy', 'true');
   $('status').textContent = 'ルールを読み込んでいます…';
@@ -647,7 +649,7 @@ async function loadCatalog() {
     $('recipe-fields').disabled = true;
     let loadingHash, loaded;
     do { loadingHash = location.hash; loaded = await restoreSharedSettings(); } while (loadingHash !== location.hash);
-    catalogReady = true;
+    catalogReady = true; $('wanko-next').disabled = false;
     $('recipe-fields').disabled = false;
     if (loaded !== 'puzzle') refresh();
   } catch {
@@ -735,6 +737,47 @@ function validateSharedControls(request) {
     ({$, form, profile, selected, hints, artifact} = saved); validatingShare = false;
   }
 }
+let wankoDeck, wankoCurrent, wankoLoading = false;
+async function serveWanko(same) {
+  if (!catalogReady || wankoLoading || form.inert || (same && !wankoCurrent)) return;
+  const startRevision = revision, current = wankoCurrent;
+  const action = $(same ? 'wanko-same' : 'wanko-next');
+  const hadFocus = document.activeElement === action;
+  wankoLoading = true; $('wanko-next').disabled = $('wanko-same').disabled = true;
+  $('wanko-status').textContent = wankoDeck ? '' : '出題を読み込んでいます…';
+  try {
+    if (!wankoDeck) wankoDeck = new WankoDeck(await fetchJsonWithTimeout('/wanko-bank.json'));
+    if (revision !== startRevision || form.inert) {
+      $('wanko-status').textContent = '';
+      return;
+    }
+    const result = wankoDeck.pick(current, same), {request} = result;
+    if (result.status !== 'ok' || result.evidence?.unique !== true || result.evidence?.irreducible !== true)
+      throw new Error('unverified wanko puzzle');
+    validateSharedControls(request);
+    assertRenderablePlan(result.plan, request);
+    assertRenderableClues(result.clues, result.plan, request);
+    cancelPendingShare(); clearTimeout(timer); ++settingsRevision;
+    applySharedSettings(request); clearArtifact();
+    installPuzzle(request, result);
+    renderPlanDescription();
+    $('generate').disabled = false;
+    $('status').textContent = '';
+    $('wanko-status').textContent = `${request.rows} × ${request.cols}の新しい問題です。`;
+    $('wanko-label').textContent = request.rules.map(({id}) => profile.rules.find(rule => rule.identifier === id).label).join(' ＋ ');
+    wankoDeck.served(result); wankoCurrent = result; $('wanko-same').hidden = false;
+    document.body.classList.add('play-first'); $('recipe-editor').open = false;
+    if (!current) $('wanko').scrollIntoView({block: 'nearest'});
+  } catch {
+    $('wanko-status').textContent = '問題を読み込めませんでした。もう一度お試しください。';
+  } finally {
+    wankoLoading = false; $('wanko-next').disabled = $('wanko-same').disabled = false;
+    if (hadFocus && document.activeElement === document.body && !action.hidden) action.focus({preventScroll:true});
+  }
+}
+$('wanko-next').addEventListener('click', () => serveWanko(false));
+$('wanko-same').addEventListener('click', () => serveWanko(true));
+
 let shareNavigation = 0, catalogReady = false, sharePending = false;
 function cancelPendingShare() {
   if (!sharePending) return false;

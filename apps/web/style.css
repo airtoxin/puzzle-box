@@ -498,3 +498,9 @@ footer {
   .fit-board.simple-numeric-board.orthogonal-count-board .numbered-cell {padding:0 0 9px;}
 
 }
+
+.wanko { margin-block: 0.75rem; padding-block: 0.75rem; }
+.wanko h3 { margin: 0 0 0.5rem; }
+#wanko-label:empty { display: none; }
+#wanko-status:empty { margin: 0; }
+.wanko .actions { margin-block: 0; }
