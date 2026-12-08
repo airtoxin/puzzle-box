@@ -12,10 +12,10 @@ for (const width of [320, 390, 430]) test(`10x10 fits and taps without scrolling
   await expect.poll(() => board.evaluate(el => el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1);
   for (const index of [0,9,90,99]) {
     const cell = page.locator(`[data-cell-index="${index}"]`);
-    await cell.tap(); await expect(cell).toHaveAttribute('data-value','0');
+    await cell.tap(); await expect(cell).toHaveAttribute('data-value','1');
   }
   await page.locator('#undo').click(); await expect(page.locator('[data-cell-index="99"]')).toHaveAttribute('data-value','-1');
-  await page.locator('#redo').click(); await expect(page.locator('[data-cell-index="99"]')).toHaveAttribute('data-value','0');
+  await page.locator('#redo').click(); await expect(page.locator('[data-cell-index="99"]')).toHaveAttribute('data-value','1');
   await page.locator('#board-size').click();
   await expect.poll(() => board.evaluate(el => el.scrollWidth-el.clientWidth)).toBeGreaterThan(0);
   await page.locator('#board-size').click();

@@ -15,19 +15,84 @@ function updateHistoryButtons() {
 function resetHistory() {
   undoStack = []; redoStack = []; showingAnswer = false; updateHistoryButtons();
 }
-function editAnswer(index, paint) {
+// Left click (and tap) moves a cell to black / an edge to a line first, since
+// that is the move a player makes most; right click walks the cycle backwards.
+const nextValue = (value, reverse) => reverse ? (value + 2) % 3 - 1 : value === -1 ? 1 : value - 1;
+const painters = new Map();
+function editAnswer(index, paint, reverse = false) {
+  const before = input[index];
+  applyStroke([{index, before, after: nextValue(before, reverse)}], paint);
+}
+// One stroke (a click or a drag across several cells) is one undo step.
+function applyStroke(changes, paint) {
   cancelPendingShare();
-  const before = input[index], after = (before + 2) % 3 - 1;
-  input[index] = after; undoStack.push({index, before, after});
+  for (const change of changes) {input[change.index] = change.after; (paint || painters.get(change.index))(change.after);}
+  undoStack.push(changes);
   if (undoStack.length > historyLimit) undoStack.shift();
-  redoStack = []; updateHistoryButtons(); paint(after); $('answer-status').textContent = ''; clearNextStep();
+  redoStack = []; updateHistoryButtons(); $('answer-status').textContent = ''; clearNextStep();
 }
 function moveHistory(from, to, field) {
   if (!artifact || showingAnswer || !from.length) return;
   cancelPendingShare();
-  const change = from.pop(); input[change.index] = change[field]; to.push(change);
+  const changes = from.pop();
+  for (const change of field === 'before' ? [...changes].reverse() : changes) input[change.index] = change[field];
+  to.push(changes);
   updateHistoryButtons(); renderBoard(); $('answer-status').textContent = ''; clearNextStep();
 }
+// Pointer input: press to change a cell (right button: reverse), then drag to
+// give every cell or edge passed over the same value. Keyboard activation
+// still arrives as a click with no pointer press before it.
+let stroke, pressed;
+function pointerHandledClick(button) {
+  const handled = pressed?.button === button && performance.now() - pressed.time < 1500;
+  pressed = undefined; return handled;
+}
+function boardTarget(element) {
+  const target = element?.closest?.('[data-target]');
+  return target && !target.disabled && $('board').contains(target) ? target : undefined;
+}
+$('board').addEventListener('pointerdown', event => {
+  const target = boardTarget(event.target);
+  if (!target || !event.isPrimary || (event.button !== 0 && event.button !== 2)) return;
+  const index = Number(target.dataset.target);
+  editAnswer(index, painters.get(index), event.button === 2);
+  pressed = {button: target, time: performance.now()};
+  stroke = {pointer: event.pointerId, kind: target.classList.contains('edge') ? 'edge' : 'cell', value: input[index], changes: undoStack.at(-1), seen: new Set([index])};
+  // Touch input captures the pointer on the first button; release it so the
+  // drag can be followed across the board.
+  if (target.hasPointerCapture(event.pointerId)) target.releasePointerCapture(event.pointerId);
+});
+$('board').addEventListener('pointermove', event => {
+  if (!stroke || event.pointerId !== stroke.pointer) return;
+  if (event.pointerType === 'mouse' && !event.buttons) {stroke = undefined; return;}
+  const target = boardTarget(document.elementFromPoint(event.clientX, event.clientY));
+  if (!target || !target.classList.contains(stroke.kind)) return;
+  const index = Number(target.dataset.target);
+  if (stroke.seen.has(index)) return;
+  stroke.seen.add(index);
+  if (input[index] === stroke.value) return;
+  stroke.changes.push({index, before: input[index], after: stroke.value});
+  input[index] = stroke.value; painters.get(index)(stroke.value);
+});
+// The click that follows a press on the same button is consumed by
+// pointerHandledClick; a drag that ends elsewhere produces no click there.
+for (const type of ['pointerup', 'pointercancel']) window.addEventListener(type, () => {stroke = undefined;});
+$('board').addEventListener('contextmenu', event => {if (event.target.closest?.('[data-target]')) event.preventDefault();});
+// Arrow keys move between cells, skipping fixed clues.
+$('board').addEventListener('keydown', event => {
+  const step = {ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1]}[event.key];
+  const cell = event.target.closest?.('.cell[data-cell-index]');
+  if (!step || !cell || !plan) return;
+  const index = Number(cell.dataset.cellIndex);
+  let r = Math.floor(index / plan.cols), c = index % plan.cols;
+  event.preventDefault();
+  for (;;) {
+    r += step[0]; c += step[1];
+    if (r < 0 || c < 0 || r >= plan.rows || c >= plan.cols) return;
+    const next = $('board').querySelector(`.cell[data-cell-index="${r * plan.cols + c}"]:enabled`);
+    if (next) {next.focus(); return;}
+  }
+});
 $('undo').addEventListener('click', () => moveHistory(undoStack, redoStack, 'before'));
 $('redo').addEventListener('click', () => moveHistory(redoStack, undoStack, 'after'));
 // Creating and playing each get their own screen. The fragment is reserved for
@@ -64,7 +129,8 @@ function fitBoard() {
   table.style.zoom = '1';
   const naturalWidth = table.getBoundingClientRect().width;
   if (!naturalWidth) return; // Hidden while the other screen is showing.
-  const scale = actualBoardSize ? 1 : Math.min(1, board.clientWidth / naturalWidth);
+  // Collapsed grid borders draw half outside the table box; leave room for them.
+  const scale = actualBoardSize ? 1 : Math.min(1, (board.clientWidth - 8) / naturalWidth);
   table.style.zoom = String(scale);
   if (!actualBoardSize) board.scrollLeft = 0;
 }
@@ -259,7 +325,7 @@ function renderBoard(reveal = false) {
   if (plan.requirements.channels.find(c => c.name === 'answer')?.kind === 'binary-edges') {
     renderLoop(reveal, channels); return;
   }
-  const table = node('table'); table.setAttribute('aria-label', artifact ? '生成した問題' : '盤面プレビュー');
+  const table = node('table', undefined, 'cell-board'); table.setAttribute('aria-label', artifact ? '生成した問題' : '盤面プレビュー');
   if (channels.has('rooms')) table.classList.add('room-board');
   if (channels.has('endpoint-markers')) table.classList.add('endpoint-marker-board');
   if (channels.has('black-runs')) table.classList.add('black-run-board');
@@ -291,6 +357,10 @@ function renderBoard(reveal = false) {
       const givenWhite = plan.sight_counts?.[r][c] > 0 || plan.island_areas?.[r][c] > 0 || plan.endpoint_markers?.[r][c] === 1 || plan.black_run_clues?.[r][c] != null || plan.neighbor_counts?.[r][c] != null || plan.component_counts?.[r][c] != null;
       const value = reveal ? artifact.record.solution[r][c] : artifact ? input[index] : givenWhite ? 0 : -1;
       const td = node('td'); td.append(cellButton(index, r, c, value, reveal));
+      if (r === 0) td.classList.add('frame-top');
+      if (r === plan.rows - 1) td.classList.add('frame-bottom');
+      if (c === 0) td.classList.add('frame-left');
+      if (c === plan.cols - 1) td.classList.add('frame-right');
       if (channels.has('rooms')) {
         const room = plan.rooms[r][c]; td.dataset.room = room;
         for (const [side, dr, dc] of [['top', -1, 0], ['bottom', 1, 0], ['left', 0, -1], ['right', 0, 1]])
@@ -340,15 +410,13 @@ function cellButton(index, r, c, value, reveal) {
       if (plan.numbers && (sight || area)) button.classList.add('dual-numbered');
       if (sight && area) button.classList.add('mixed-numeric-givens');
       button.replaceChildren(...labels, node('span', mark, 'cell-mark'));
-    } else button.textContent = mark;
+    } else button.textContent = ''; // The state is drawn by the cell's color and dot.
     button.classList.toggle('endpoint-marked', plan.endpoint_markers?.[r][c] === 1);
     button.dataset.value = value;
     button.setAttribute('aria-label', `${r+1}行${c+1}列: ${value === -1 ? '未入力' : value === 0 ? '白' : '黒'}${plan.numbers ? `（数字${plan.numbers[r][c]}）` : ''}${sight ? `（見える白${sight}）` : ''}${area ? `（白い島の面積${area}）` : ''}${hasNeighbor ? `（隣接黒数${neighbor}）` : ''}${hasComponent ? `（接する黒成分の面積合計${component}）` : ''}${componentArea ? `（所属成分の面積${componentArea}）` : ''}${hasOrthogonal ? `（上下左右の黒数${orthogonal}、数字セルの色は自由）` : ''}${hasRuns ? `（周囲の黒い連続長${runs.join(',')}）` : ''}${plan.endpoint_markers?.[r][c] === 1 ? '（白の端点の丸）' : ''}${plan.rooms ? `（部屋${plan.rooms[r][c]+1}）` : ''}${fixed.has(index) && artifact ? '（固定ヒント）' : ''}`);
   };
-  paint(value);
-  button.addEventListener('click', () => {
-    editAnswer(index, paint);
-  });
+  paint(value); painters.set(index, paint); button.dataset.target = index;
+  button.addEventListener('click', () => {if (!pointerHandledClick(button)) editAnswer(index, paint);});
   return button;
 }
 // Categories only affect presentation; selected remains in catalog order for URL compatibility.
@@ -459,11 +527,11 @@ function edgeButton(edge, index, value, reveal, offset = 0) {
   if (artifact && fixed.has(target)) button.classList.add('fixed');
   const paint = value => {
     button.dataset.value = value;
-    button.textContent = value === -1 ? '?' : value === 0 ? '×' : horizontal ? '━' : '┃';
+    button.textContent = value === 0 ? '×' : ''; // A line is drawn by CSS.
     button.setAttribute('aria-label', `${horizontal ? '横辺' : '縦辺'} ${edge[0]+1}行${edge[1]+1}列: ${value === -1 ? '未入力' : value === 0 ? '線なし' : '線あり'}${artifact && fixed.has(target) ? '（固定ヒント）' : ''}`);
   };
-  paint(value);
-  button.addEventListener('click', () => editAnswer(target, paint));
+  paint(value); painters.set(target, paint); button.dataset.target = target;
+  button.addEventListener('click', () => {if (!pointerHandledClick(button)) editAnswer(target, paint);});
   return button;
 }
 function renderLoop(reveal, channels) {
@@ -561,7 +629,8 @@ for (const clue of result.clues) {
   else continue;
   input[index] = value; fixed.add(index);
 }
-$('entry-note').textContent = isCoupled() ? 'セルは未入力 → 白 → 黒、辺は未入力 → 線なし（×）→ 線あり。両方を入力してください。固定ヒントは変更できません。' : isLoop ? '辺を押すと、未入力 → 線なし（×）→ 線ありの順に切り替わります。固定ヒントは変更できません。' : '未知のマスを押すと、未入力 → 白 → 黒の順に切り替わります。固定ヒントは変更できません。';
+$('entry-note').textContent = isCoupled() ? 'セルは押すたびに 黒 → 白（・）→ 未入力、辺は 線あり → 線なし（×）→ 未入力。両方を入力してください。' : isLoop ? '辺を押すたびに 線あり → 線なし（×）→ 未入力。なぞると同じ状態で続けて引けます。' : 'マスを押すたびに 黒 → 白（・）→ 未入力。なぞると同じ色で続けて塗れます。';
+$('entry-help').textContent = '右クリックで逆順。矢印キーで移動、Space/Enterで切り替え。角に印のあるマス・辺は固定ヒントです。';
 renderBoard(); renderGeneratedRules(request, result.clues); $('actions').hidden = false;
 document.body.classList.add('has-puzzle'); setMode('play');
 }
