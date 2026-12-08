@@ -46,7 +46,7 @@ test('room tetromino contact is conditional and is independent of black two-by-t
   }
   const checked=page.waitForResponse('**/api/check'); await page.locator('#check').click();
   expect(await (await checked).json()).toEqual({status:'ok',correct:true});
-  await page.getByLabel('黒い2×2を禁止', {exact:true}).check();
+  await page.locator('#mode-create').click(); await page.getByLabel('黒い2×2を禁止', {exact:true}).check();
   await expect(page.locator('#generate')).toBeEnabled();
   const square=page.waitForResponse('**/api/generate'); await page.locator('#generate').click();
   expect((await (await square).json()).status).toBe('unsatisfiable');

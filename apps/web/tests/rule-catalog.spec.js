@@ -26,12 +26,12 @@ test('search and groups preserve selections, parameters, and generated output', 
   await page.locator('#generate').click();
   await expect(page.locator('#generated-rules')).toBeVisible({timeout:45000});
   await expect(page.locator('#generated-rules-list')).toContainText(await count.locator('.rule-title').innerText());
-  await page.locator('#share-settings').click();
+  await page.locator('#mode-create').click(); await page.locator('#share-settings').click();
   const url = await page.locator('#share-url').inputValue();
   expect(url).toContain('#settings-v1=');
   await search.fill('一致なしxyz');
   await expect(page.locator('#share-url')).toHaveValue(url);
-  await expect(page.locator('#generated-rules')).toBeVisible();
+  await expect(page.locator('body')).toHaveClass(/has-puzzle/);
   expect(errors).toEqual([]);
 });
 
@@ -59,7 +59,7 @@ test('Enter in rule search does not submit or replace an in-progress puzzle', as
   const cell = page.locator('#board .cell:enabled').first();
   await cell.click();
   const answer = await cell.getAttribute('data-value');
-  await page.locator('#share-settings').click();
+  await page.locator('#mode-create').click(); await page.locator('#share-settings').click();
   const url = await page.locator('#share-url').inputValue();
   expect(url).toContain('#settings-v1=');
   let generationRequests = 0;
@@ -73,8 +73,7 @@ test('Enter in rule search does not submit or replace an in-progress puzzle', as
   expect(await page.evaluate(() => window.searchSubmitCount)).toBe(0);
   expect(generationRequests).toBe(0);
   await expect(page.locator('#share-url')).toHaveValue(url);
-  await expect(page.locator('#actions')).toBeVisible();
-  await expect(page.locator('#generated-rules')).toBeVisible();
+  await expect(page.locator('body')).toHaveClass(/has-puzzle/);
   await expect(cell).toHaveAttribute('data-value', answer);
 });
 
@@ -112,15 +111,15 @@ test('loading a shared puzzle during a search keeps selected rules visible', asy
   await page.locator('#share-puzzle').click();
   const url = await page.locator('#puzzle-url').inputValue();
   expect(url).toContain('#puzzle-v1=');
-  await page.locator('[data-rule-id="count"] input[type=checkbox]').uncheck();
+  await page.locator('#mode-create').click(); await page.locator('[data-rule-id="count"] input[type=checkbox]').uncheck();
   const search = page.locator('#rule-search'); await search.fill('不一致xyz');
   await page.evaluate(hash => {location.hash = hash;}, new URL(url).hash);
   await page.locator('#load-shared-settings').click();
   await expect(page.locator('#actions')).toBeVisible({timeout:45000});
   await expect(page.locator('#share-status')).toContainText('読み込みました');
   await expect(search).toHaveValue('不一致xyz');
-  await expect(page.locator('#recipe-editor')).not.toHaveAttribute('open', '');
-  await page.locator('#recipe-editor > summary').click();
+  await expect(page.locator('#recipe-form')).toBeHidden();
+  await page.locator('#mode-create').click();
   await expect(page.locator('[data-rule-id="count"]')).toBeVisible();
   await expect(page.locator('[data-rule-id="count"] input[type=checkbox]')).toBeChecked();
 });

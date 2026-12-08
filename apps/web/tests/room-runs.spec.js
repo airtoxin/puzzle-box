@@ -19,7 +19,7 @@ test('white-run rule declares shared rooms and keeps its condition through gener
   }
   const checked = page.waitForResponse('**/api/check'); await page.locator('#check').click();
   expect(await (await checked).json()).toEqual({status:'ok',correct:true});
-  await page.getByLabel('各部屋の黒数を固定', {exact:true}).check();
+  await page.locator('#mode-create').click(); await page.getByLabel('各部屋の黒数を固定', {exact:true}).check();
   await expect(page.locator('#rules textarea[data-kind="region-map"]')).toHaveCount(1); // includes this third room-rule type
   await page.getByLabel('各部屋の黒数を固定', {exact:true}).uncheck();
   await page.getByLabel('黒マス数', {exact:true}).fill('1');

@@ -27,7 +27,7 @@ test('corner links compose with global component and cell counts, then check a r
   await page.setViewportSize({width:390,height:844});
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   await page.locator('#board').screenshot({path:test.info().outputPath('corner-chain-board.png')});
-  await page.getByLabel('黒マスをつなぐ',{exact:true}).check();
+  await page.locator('#mode-create').click(); await page.getByLabel('黒マスをつなぐ',{exact:true}).check();
   await expect(page.locator('#generate')).toBeEnabled();
   const conflict=page.waitForResponse('**/api/generate');await page.locator('#generate').click();
   expect((await (await conflict).json()).status).toBe('unsatisfiable');
@@ -38,7 +38,7 @@ test('empty target colors are permitted and the Boolean changes the actual const
   await page.locator('#rows').fill('1');
   await expect(page.locator('#rules textarea:visible')).toHaveCount(0);
   for(const [black,answer] of [[true,'000'],[false,'111']]) {
-    await page.getByLabel('角でつなぐ色は黒（オフなら白）',{exact:true}).setChecked(black);
+    await page.locator('#mode-create').click(); await page.getByLabel('角でつなぐ色は黒（オフなら白）',{exact:true}).setChecked(black);
     await expect(page.locator('#generate')).toBeEnabled();
     const generated=page.waitForResponse('**/api/generate');await page.locator('#generate').click();
     const data=await (await generated).json();expect(data.status).toBe('ok');

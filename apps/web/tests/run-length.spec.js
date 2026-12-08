@@ -16,12 +16,12 @@ test('maximum run length changes an actual room and connectivity composition', a
   const data=await (await generated).json(); expect(data.status).toBe('ok');
   expect(data.record.rules.find(r => r.type === 'run-length-limit')).toEqual({type:'run-length-limit',max_length:3});
   expect(data.clues.length).toBeGreaterThan(0); expect(data.evidence.unique).toBe(true);
-  await page.getByLabel('同色の最大連続長', {exact:true}).fill('2');
+  await page.locator('#mode-create').click(); await page.getByLabel('同色の最大連続長', {exact:true}).fill('2');
   await expect(page.locator('#generate')).toBeEnabled();
   const stricter=page.waitForResponse('**/api/generate'); await page.locator('#generate').click();
   const second=await (await stricter).json(); expect(second.status).toBe('ok'); expect(second.clues).toEqual([]);
   expect(second.record.solution).toEqual([[0,0,1,1,0,0]]);
-  await page.getByLabel('同色の最大連続長', {exact:true}).fill('1');
+  await page.locator('#mode-create').click(); await page.getByLabel('同色の最大連続長', {exact:true}).fill('1');
   await expect(page.locator('#generate')).toBeEnabled();
   const conflict=page.waitForResponse('**/api/generate'); await page.locator('#generate').click();
   expect((await (await conflict).json()).status).toBe('unsatisfiable');

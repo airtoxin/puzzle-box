@@ -22,7 +22,7 @@ test('a declared boundary rule removes an enclosed component and makes fixed Cav
   }
   const checked=page.waitForResponse('**/api/check'); await page.locator('#check').click();
   expect(await (await checked).json()).toEqual({status:'ok',correct:true});
-  await page.getByLabel('全ての連結成分を外枠につなぐ', {exact:true}).uncheck();
+  await page.locator('#mode-create').click(); await page.getByLabel('全ての連結成分を外枠につなぐ', {exact:true}).uncheck();
   await expect(page.locator('#generate')).toBeEnabled();
   const missing=page.waitForResponse('**/api/generate'); await page.locator('#generate').click();
   expect((await (await missing).json()).status).toBe('insufficient_hints');

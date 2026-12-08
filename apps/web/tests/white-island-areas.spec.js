@@ -43,7 +43,7 @@ test('Nurikabe areas compose with independent labels, visibility and room inputs
   await page.setViewportSize({width:390,height:844});
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.locator('#board').screenshot({path:test.info().outputPath('area-sight-number-room-board.png')});
-  await page.getByLabel('白い島の面積（0は数字なし）', {exact:true}).fill('0 0 0\n0 0 0');
+  await page.locator('#mode-create').click(); await page.getByLabel('白い島の面積（0は数字なし）', {exact:true}).fill('0 0 0\n0 0 0');
   await expect(page.locator('.area-number')).toHaveCount(0);
   await expect(page.locator('.sight-number')).toHaveText(['2']);
   await expect(page.locator('.cell-number')).toHaveText(['1','2','3','4','5','6']);

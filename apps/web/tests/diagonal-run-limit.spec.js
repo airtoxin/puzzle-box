@@ -44,7 +44,7 @@ test('diagonal runs compose with rooms and orthogonal triples, retaining needed 
   await page.setViewportSize({width:390,height:844});
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   await page.locator('#board').screenshot({path:test.info().outputPath('diagonal-runs-board.png')});
-  await page.getByLabel('黒・白のセルヒント',{exact:true}).uncheck();
+  await page.locator('#mode-create').click(); await page.getByLabel('黒・白のセルヒント',{exact:true}).uncheck();
   const ambiguous=await generate(page);expect(ambiguous.status).toBe('insufficient_hints');
   expect(errors).toEqual([]);
 });

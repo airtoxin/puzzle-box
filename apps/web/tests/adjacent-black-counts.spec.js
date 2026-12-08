@@ -45,7 +45,7 @@ test('zero clues and nulls retain their meaning with four other numeric and room
   await page.setViewportSize({width:390,height:844});
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.locator('#board').screenshot({path:test.info().outputPath('neighbor-mixed-board.png')});
-  await page.getByLabel('周囲の黒数（. は数字なし、0も有効）', {exact:true}).fill('. . 1\n. 1 .');
+  await page.locator('#mode-create').click(); await page.getByLabel('周囲の黒数（. は数字なし、0も有効）', {exact:true}).fill('. . 1\n. 1 .');
   await expect(page.locator('.neighbor-number')).toHaveText(['隣1','隣1']);
   await expect(page.locator('.sight-number')).toHaveText(['4']);
   await expect(page.locator('.area-number')).toHaveText(['5']);

@@ -30,6 +30,21 @@ function moveHistory(from, to, field) {
 }
 $('undo').addEventListener('click', () => moveHistory(undoStack, redoStack, 'before'));
 $('redo').addEventListener('click', () => moveHistory(redoStack, undoStack, 'after'));
+// Creating and playing each get their own screen. The fragment is reserved for
+// shared settings and puzzles, so the current screen is not part of the URL.
+function setMode(next) {
+  document.body.classList.toggle('mode-create', next === 'create');
+  document.body.classList.toggle('mode-play', next === 'play');
+  $('mode-create').setAttribute('aria-pressed', String(next === 'create'));
+  $('mode-play').setAttribute('aria-pressed', String(next === 'play'));
+  window.scrollTo(0, 0);
+}
+for (const [id, next] of [['mode-create','create'], ['go-create','create'], ['mode-play','play'], ['go-play','play']])
+  $(id).addEventListener('click', () => setMode(next));
+// A share URL field only takes space once a URL has been created.
+function setUrlField(id, value) {
+  $(id).value = value; $(`${id}-fields`).hidden = !value;
+}
 const gridKinds = ['region-map', 'number-grid', 'clue-grid', 'marker-grid', 'run-clue-grid'];
 $('board').addEventListener('focusin', event => {
   // Account for a sticky row clue even when the cell was already within the
@@ -48,6 +63,7 @@ function fitBoard() {
   table.classList.toggle('fit-board', !actualBoardSize);
   table.style.zoom = '1';
   const naturalWidth = table.getBoundingClientRect().width;
+  if (!naturalWidth) return; // Hidden while the other screen is showing.
   const scale = actualBoardSize ? 1 : Math.min(1, board.clientWidth / naturalWidth);
   table.style.zoom = String(scale);
   if (!actualBoardSize) board.scrollLeft = 0;
@@ -138,8 +154,8 @@ async function post(path, data) {
 }
 function clearArtifact() {
   resetHistory(); clearNextStep();
-  $('puzzle-url').value = ''; $('puzzle-share-status').textContent = '';
-  artifact = undefined; $('generated-rules').hidden = true; $('generated-rules-list').replaceChildren(); $('generated-clues-list').replaceChildren(); $('generated-clues').hidden = true; $('actions').hidden = true; $('answer-status').textContent = '';
+  setUrlField('puzzle-url', ''); $('puzzle-share-status').textContent = '';
+  artifact = undefined; document.body.classList.remove('has-puzzle'); $('generated-rules').hidden = true; $('generated-rules-list').replaceChildren(); $('generated-clues-list').replaceChildren(); $('generated-clues').hidden = true; $('actions').hidden = true; $('answer-status').textContent = '';
   $('reveal').textContent = '答えを表示';
 }
 // The catalog supplies the same explanations used when selecting rules. Bind them
@@ -517,14 +533,9 @@ form.addEventListener('invalid', event => {
   const group = event.target.closest('.rule-group');
   if (group) group.open = true;
 }, true);
-form.addEventListener('input', () => {$('share-url').value = ''; $('share-status').textContent = ''; cancelPendingShare(); ++settingsRevision; clearTimeout(timer); ++revision; clearArtifact(); $('generate').disabled = true; $('retry-plan').hidden = true;
+form.addEventListener('input', () => {setUrlField('share-url', ''); $('share-status').textContent = ''; cancelPendingShare(); ++settingsRevision; clearTimeout(timer); ++revision; clearArtifact(); $('generate').disabled = true; $('retry-plan').hidden = true;
   timer = setTimeout(refresh, 120);});
 function installPuzzle(request, result, restored = false) {
-  if (restored) {
-    document.body.classList.add('play-first');
-    $('recipe-editor').open = false;
-    requestAnimationFrame(() => document.querySelector('.result').scrollIntoView({block:'start'}));
-  }
 $('retry-plan').hidden = true;
 $('download').disabled = restored;
 $('download-note').hidden = !restored;
@@ -552,6 +563,7 @@ for (const clue of result.clues) {
 }
 $('entry-note').textContent = isCoupled() ? 'セルは未入力 → 白 → 黒、辺は未入力 → 線なし（×）→ 線あり。両方を入力してください。固定ヒントは変更できません。' : isLoop ? '辺を押すと、未入力 → 線なし（×）→ 線ありの順に切り替わります。固定ヒントは変更できません。' : '未知のマスを押すと、未入力 → 白 → 黒の順に切り替わります。固定ヒントは変更できません。';
 renderBoard(); renderGeneratedRules(request, result.clues); $('actions').hidden = false;
+document.body.classList.add('has-puzzle'); setMode('play');
 }
 form.addEventListener('submit', async event => {
   event.preventDefault(); clearTimeout(timer);
@@ -654,8 +666,8 @@ async function loadCatalog() {
     $('recipe-fields').disabled = true;
     $('status').textContent = 'ルールを読み込めません。接続を確認して再試行してください。';
     $('plan-note').textContent = 'プレビューを表示できません。';
-    $('retry-catalog').hidden = false;
-  } finally { form.setAttribute('aria-busy', 'false'); }
+    $('retry-catalog').hidden = false; setMode('create');
+  } finally { form.setAttribute('aria-busy', 'false'); document.body.classList.remove('restoring'); }
 }
 // The fragment stays in the browser, rather than being sent on every HTTP request.
 const sharePrefix = '#settings-v1=';
@@ -768,13 +780,14 @@ async function restoreSharedSettings() {
     if (navigation !== shareNavigation || hash !== location.hash || form.inert) return;
     applySharedSettings(request); ++settingsRevision;
     if (isPuzzle) { ++revision; clearArtifact(); installPuzzle(request, result, true); $('generate').disabled = false; renderPlanDescription(); $('status').textContent = '共有された問題を開きました。唯一解を検証済みです。'; }
-    $('share-url').value = ''; $('load-shared-settings').hidden = true;
+    setUrlField('share-url', ''); $('load-shared-settings').hidden = true;
     $('navigation-status').textContent = ''; $('share-status').textContent = isPuzzle ? '共有された問題を読み込みました。' : '共有された設定を読み込みました。';
     return isPuzzle ? 'puzzle' : true;
   } catch (error) {
     if (navigation === shareNavigation && hash === location.hash) {
       $('share-status').textContent = error.message === 'unconfirmed puzzle' ? '時間切れまたは通信等により唯一解を確認できませんでした。問題が無効とは限りません。後でもう一度お試しください。' : '共有URLを読み込めませんでした。URL、接続、対応バージョンを確認してください。';
       labelSharedLoad(hash); $('load-shared-settings').hidden = false;
+      if (!artifact) setMode('create'); // The reason is reported beside the settings.
       $('navigation-status').textContent = '共有URLはまだ読み込まれていません。現在の設定と解答は維持されています。';
     }
   } finally {
@@ -787,7 +800,7 @@ $('share-settings').addEventListener('click', async () => {
     const cancelledShare = cancelPendingShare();
     const url = new URL(location.pathname, location.origin); url.hash = shareHash(readRequest());
     const copiedRevision = settingsRevision;
-    $('share-url').value = url.href;
+    setUrlField('share-url', url.href);
     $('share-url').select();
     try {
       await navigator.clipboard.writeText(url.href);
@@ -797,7 +810,7 @@ $('share-settings').addEventListener('click', async () => {
         ? '共有URL欄からコピーして共有してください。' : '設定またはURLが変更されました。共有URLを作り直してください。';
     }
     if (cancelledShare) $('share-status').textContent += ' 共有設定の読み込みは中止しました。';
-  } catch { $('share-status').textContent = '設定を確認してください。URLが長すぎる場合は設定を減らしてください。'; $('share-url').value = ''; }
+  } catch { $('share-status').textContent = '設定を確認してください。URLが長すぎる場合は設定を減らしてください。'; setUrlField('share-url', ''); }
 });
 $('share-puzzle').addEventListener('click', async () => {
   if (!artifact) return;
@@ -806,7 +819,7 @@ $('share-puzzle').addEventListener('click', async () => {
   try {
     const payload = {format: 'puzzle-box/web-puzzle-v1', request: copiedArtifact.request, clues: copiedArtifact.clues};
     const url = new URL(location.pathname, location.origin); url.hash = shareHash(payload, puzzlePrefix);
-    $('puzzle-url').value = url.href; $('puzzle-url').select();
+    setUrlField('puzzle-url', url.href); $('puzzle-url').select();
     try {
       await navigator.clipboard.writeText(url.href);
       $('puzzle-share-status').textContent = artifact === copiedArtifact && $('puzzle-url').value === url.href
@@ -816,14 +829,13 @@ $('share-puzzle').addEventListener('click', async () => {
         ? '問題のURLを手動でコピーしてください。' : '問題またはURLが変わりました。共有URLを作り直してください。';
     }
     if (cancelledShare) $('puzzle-share-status').textContent += ' 共有URLの読み込みは中止しました。';
-  } catch { $('puzzle-url').value = ''; $('puzzle-share-status').textContent = 'URLが長すぎるため共有できません。'; }
+  } catch { setUrlField('puzzle-url', ''); $('puzzle-share-status').textContent = 'URLが長すぎるため共有できません。'; }
 });
 // Hash navigation never replaces the current work without an explicit action.
 window.addEventListener('hashchange', () => {
   if (!catalogReady) return; // Initial loading reads the latest location.
   ++shareNavigation; sharePending = false;
-  $('recipe-editor').open = true;
-  $('share-url').value = ''; $('share-status').textContent = '';
+  setUrlField('share-url', ''); $('share-status').textContent = '';
   $('load-shared-settings').hidden = !location.hash;
   labelSharedLoad(location.hash);
   $('navigation-status').textContent = location.hash
@@ -838,4 +850,5 @@ $('load-shared-settings').addEventListener('click', async () => {
 
 $('retry-catalog').addEventListener('click', loadCatalog);
 $('retry-plan').addEventListener('click', () => {clearTimeout(timer); refresh();});
+if (location.hash.startsWith(puzzlePrefix)) {setMode('play'); document.body.classList.add('restoring');}
 loadCatalog();

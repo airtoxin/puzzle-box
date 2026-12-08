@@ -25,7 +25,7 @@ test('new shading fragments share declared controls and generate without rendere
   }
   const checked = page.waitForResponse('**/api/check'); await page.locator('#check').click();
   expect(await (await checked).json()).toEqual({status: 'ok', correct: true});
-  await page.getByLabel('各行・列の白黒を同数にする', {exact: true}).check();
+  await page.locator('#mode-create').click(); await page.getByLabel('各行・列の白黒を同数にする', {exact: true}).check();
   await expect(page.locator('#generate')).toBeEnabled();
   const conflict = page.waitForResponse('**/api/generate'); await page.locator('#generate').click();
   expect((await (await conflict).json()).status).toBe('unsatisfiable');
@@ -109,7 +109,7 @@ test('coupled cells and center edges require a complete joint answer', async ({p
   await page.setViewportSize({width: 390, height: 844});
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.screenshot({path: test.info().outputPath('coupled-mobile.png'), fullPage: true});
-  await page.locator('#family').selectOption('slitherlink');
+  await page.locator('#mode-create').click(); await page.locator('#family').selectOption('slitherlink');
   await expect(page.locator('#rows')).toHaveAttribute('min', '1');
   await expect(page.locator('.cell')).toHaveCount(0); await expect(page.locator('.edge')).toHaveCount(12);
   await expect(page.locator('#actions')).toBeHidden(); expect(errors).toEqual([]);
@@ -122,7 +122,7 @@ test('coupled edge hints and insufficient hints use the same joint board', async
   await expect(page.locator('#status')).toContainText('生成しました');
   expect(await page.locator('.edge.fixed:disabled').count()).toBeGreaterThan(0);
   await expect(page.locator('.cell.fixed')).toHaveCount(0);
-  await page.locator('#hints input').last().uncheck();
+  await page.locator('#mode-create').click(); await page.locator('#hints input').last().uncheck();
   await expect(page.locator('#generate')).toBeEnabled(); await page.locator('#generate').click();
   await expect(page.locator('#status')).toContainText('どの完成盤面も一意に決まりません');
   await expect(page.locator('#actions')).toBeHidden();
@@ -311,7 +311,7 @@ test('loop declarations, numeric and edge clues, keyboard entry and server answe
   await page.setViewportSize({width: 390, height: 844});
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.screenshot({path: test.info().outputPath('loop-mobile.png'), fullPage: true});
-  await page.getByLabel('盤面の種類').selectOption('shading');
+  await page.locator('#mode-create').click(); await page.getByLabel('盤面の種類').selectOption('shading');
   await expect(page.locator('.edge')).toHaveCount(0); await expect(page.locator('.cell')).toHaveCount(6);
   await expect(page.locator('#actions')).toBeHidden();
   expect(errors).toEqual([]);

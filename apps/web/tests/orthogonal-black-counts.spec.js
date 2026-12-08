@@ -62,7 +62,7 @@ test('zero is a visible clue and permits both colors, while null stays absent',a
   await page.getByLabel(field,{exact:true}).fill('0');
   await page.getByLabel('黒マスの個数',{exact:true}).check();
   for(const color of [0,1]) {
-    await page.getByLabel('黒マス数',{exact:true}).fill(String(color));
+    await page.locator('#mode-create').click(); await page.getByLabel('黒マス数',{exact:true}).fill(String(color));
     await expect(page.locator('#generate')).toBeEnabled();
     const generated=page.waitForResponse('**/api/generate');await page.locator('#generate').click();
     const data=await (await generated).json();expect(data.status).toBe('ok');expect(data.clues).toEqual([]);
@@ -71,7 +71,7 @@ test('zero is a visible clue and permits both colors, while null stays absent',a
     await expect(cell).toHaveAttribute('data-value','-1');await expect(cell.locator('.orthogonal-number')).toHaveText('接0');
     await enterAndCheck(page,data);
   }
-  await page.getByLabel(field,{exact:true}).fill('.');await expect(page.locator('.orthogonal-number')).toHaveCount(0);
+  await page.locator('#mode-create').click(); await page.getByLabel(field,{exact:true}).fill('.');await expect(page.locator('.orthogonal-number')).toHaveCount(0);
   await page.getByLabel(field,{exact:true}).fill('null');await expect(page.locator('#generate')).toBeDisabled();
 });
 

@@ -62,7 +62,7 @@ test('sight counts, Hitori labels, and rooms have independent inputs and compose
   await page.setViewportSize({width:390,height:844});
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.locator('#board').screenshot({path:test.info().outputPath('sight-number-room-board.png')});
-  await page.getByLabel('見える白マス数（0は指定なし）', {exact:true}).fill('0 4 0\n0 0 0');
+  await page.locator('#mode-create').click(); await page.getByLabel('見える白マス数（0は指定なし）', {exact:true}).fill('0 4 0\n0 0 0');
   await expect(page.locator('.sight-number')).toHaveText(['4']);
   await expect(page.locator('.cell-number')).toHaveText(['1','1','2','2','3','2']);
   await page.getByLabel('数字から見える白マス数を固定', {exact:true}).uncheck();

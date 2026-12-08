@@ -21,7 +21,7 @@ test('uniform rooms and white forests compose with existing constraints and reta
   }
   const checked=page.waitForResponse('**/api/check'); await page.locator('#check').click();
   expect(await (await checked).json()).toEqual({status:'ok',correct:true});
-  await page.getByLabel('各部屋の黒数を固定', {exact:true}).check();
+  await page.locator('#mode-create').click(); await page.getByLabel('各部屋の黒数を固定', {exact:true}).check();
   await page.getByLabel('各部屋の黒マス数', {exact:true}).fill('1');
   await expect(page.locator('textarea[data-kind="region-map"]')).toHaveCount(1);
   await expect(page.locator('#generate')).toBeEnabled();

@@ -50,7 +50,7 @@ test('Nuribou fragments render existing island numbers and check a generated boa
   await expect(cell).toHaveAttribute('data-value',opposite);
   checked=page.waitForResponse('**/api/check');await page.locator('#check').click();
   expect(await (await checked).json()).toEqual({status:'ok',correct:false});
-  await page.getByLabel(catalog.clues.find(c=>c.identifier==='cell').label,{exact:true}).uncheck();
+  await page.locator('#mode-create').click(); await page.getByLabel(catalog.clues.find(c=>c.identifier==='cell').label,{exact:true}).uncheck();
   expect((await generate(page)).status).toBe('insufficient_hints');
   expect(errors).toEqual([]);
 });

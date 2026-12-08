@@ -18,7 +18,7 @@ test('fixed components generate both colors and distinguish a connectivity confl
   }
   const checked=page.waitForResponse('**/api/check'); await page.locator('#check').click();
   expect(await (await checked).json()).toEqual({status:'ok',correct:true});
-  await card.getByLabel('黒を対象にする（オフなら白）', {exact:true}).uncheck();
+  await page.locator('#mode-create').click(); await card.getByLabel('黒を対象にする（オフなら白）', {exact:true}).uncheck();
   await page.getByLabel('黒マス数', {exact:true}).fill('3'); // six whites cannot be a single size-three component
   await expect(page.locator('#generate')).toBeEnabled();
   const conflict=page.waitForResponse('**/api/generate'); await page.locator('#generate').click();

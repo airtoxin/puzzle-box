@@ -26,7 +26,7 @@ test('a component touching twice contributes its area once and black two-by-two 
   await expect(page.locator('.component-number')).toHaveText(['塊5']);
   await expect(page.locator('[data-cell-index="0"]')).toBeDisabled();
   await enterAndCheck(page,data);
-  await page.getByLabel('黒い2×2を禁止', {exact:true}).check();
+  await page.locator('#mode-create').click(); await page.getByLabel('黒い2×2を禁止', {exact:true}).check();
   await expect(page.locator('#generate')).toBeEnabled();
   const conflict=page.waitForResponse('**/api/generate'); await page.locator('#generate').click();
   expect((await (await conflict).json()).status).toBe('unsatisfiable');

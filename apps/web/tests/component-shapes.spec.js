@@ -24,7 +24,7 @@ test('component shape fragments reuse Boolean controls, generate and check a rea
   const checked = page.waitForResponse('**/api/check'); await page.locator('#check').click();
   expect(await (await checked).json()).toEqual({status:'ok',correct:true});
   // Both requirements on black force black to be absent, contradicting count=2.
-  await nonrectangular.getByLabel(colorLabel, {exact:true}).check();
+  await page.locator('#mode-create').click(); await nonrectangular.getByLabel(colorLabel, {exact:true}).check();
   await expect(page.locator('#generate')).toBeEnabled();
   const conflict = page.waitForResponse('**/api/generate'); await page.locator('#generate').click();
   expect((await (await conflict).json()).status).toBe('unsatisfiable');

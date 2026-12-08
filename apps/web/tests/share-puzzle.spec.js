@@ -158,7 +158,7 @@ test('sharing cancels a pending puzzle restore', async ({page, browser}) => {
 for (const outcome of ['resolve', 'reject']) test(`delayed clipboard ${outcome} after regeneration names stale puzzle`, async ({page}) => {
   await page.addInitScript(() => Object.defineProperty(navigator, 'clipboard', {value: {writeText: () => new Promise((resolve,reject) => {window.finishCopy = resolve; window.rejectCopy = reject;})}}));
   await page.goto('/'); await expect(page.locator('#generate')).toBeEnabled(); await page.locator('#generate').click(); await expect(page.locator('#actions')).toBeVisible();
-  await page.locator('#share-puzzle').click(); await page.locator('#seed').fill('7'); await expect(page.locator('#generate')).toBeEnabled();
+  await page.locator('#share-puzzle').click(); await page.locator('#mode-create').click(); await page.locator('#seed').fill('7'); await expect(page.locator('#generate')).toBeEnabled();
   await page.locator('#generate').click(); await expect(page.locator('#actions')).toBeVisible();
   await page.evaluate(outcome => outcome === 'resolve' ? window.finishCopy() : window.rejectCopy(new Error('clipboard')), outcome);
   await expect(page.locator('#puzzle-share-status')).toContainText('作り直してください');

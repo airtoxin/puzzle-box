@@ -9,14 +9,14 @@ test('generated rules track the successful puzzle across edits, failure and rege
   await expect(section).toBeVisible();
   await expect(section).toContainText('黒マス数：2');
   await expect(section).toContainText('白マスを1つ以上にする：はい');
-  await page.getByLabel('黒マス数', {exact:true}).fill('3');
+  await page.locator('#mode-create').click(); await page.getByLabel('黒マス数', {exact:true}).fill('3');
   await expect(section).toBeHidden();
   await expect(page.locator('#generate')).toBeEnabled();
   await page.locator('#generate').click();
   await expect(section).toBeVisible();
   await expect(section).toContainText('黒マス数：3');
   await page.route('**/api/generate', route => route.fulfill({json:{status:'unsatisfiable'}}));
-  await page.locator('#generate').click();
+  await page.locator('#mode-create').click(); await page.locator('#generate').click();
   await expect(section).toBeHidden();
 });
 
@@ -24,7 +24,7 @@ test('rules appear for loop and coupled boards at narrow width', async ({page}) 
   await page.setViewportSize({width: 320, height: 800});
   await page.goto('/');
   for (const [family, label] of [['slitherlink','空でない1本のループ'], ['coupled','白マスすべてを通る']]) {
-    await page.locator('#family').selectOption(family);
+    await page.locator('#mode-create').click(); await page.locator('#family').selectOption(family);
     await expect(page.locator('#generate')).toBeEnabled();
     await page.locator('#generate').click();
     const section = page.getByRole('region', {name:'この問題のルール'});
@@ -54,7 +54,7 @@ test('only clue types present in the generated puzzle are explained', async ({pa
   ];
   await page.goto('/');
   for (const {family, clues, texts} of cases) {
-    await page.locator('#family').selectOption(family);
+    await page.locator('#mode-create').click(); await page.locator('#family').selectOption(family);
     await expect(page.locator('#generate')).toBeEnabled();
     await page.route('**/api/generate', async route => {
       const response = await route.fetch(); const result = await response.json();
@@ -71,7 +71,7 @@ test('only clue types present in the generated puzzle are explained', async ({pa
     const response = await route.fetch(); const result = await response.json();
     await route.fulfill({json:{...result, clues:[]}});
   });
-  await page.locator('#generate').click();
+  await page.locator('#mode-create').click(); await page.locator('#generate').click();
   await expect(page.locator('#generated-rules')).toBeVisible();
   await expect(page.locator('#generated-clues')).toBeHidden();
 });
