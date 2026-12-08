@@ -40,7 +40,7 @@ for (const input of ['mouse', 'touch']) test.describe(`${input} on a partly cove
     const before = await cells.evaluateAll(items => items.map(el => el.getAttribute('data-value')));
     if (input === 'touch') await page.touchscreen.tap(x,y); else await page.mouse.click(x,y);
     const after = await cells.evaluateAll(items => items.map(el => el.getAttribute('data-value')));
-    const expected = [...before]; expected[index] = '0';
+    const expected = [...before]; expected[index] = '1';
     expect(after).toEqual(expected);
   });
 });
@@ -132,9 +132,9 @@ test(`a ${side}x${side} generated board remains scrollable and operable at ${wid
   await expect(cells).toHaveCount(side * side);
   await expectBothBoardEndsReachable(page, cells);
   const last = cells.last();
-  await last.click(); await expect(last).toHaveAttribute('data-value', '0');
+  await last.click(); await expect(last).toHaveAttribute('data-value', '1');
   await last.focus(); await page.keyboard.press('Enter');
-  await expect(last).toHaveAttribute('data-value', '1');
+  await expect(last).toHaveAttribute('data-value', '0');
   await expect(last).toBeFocused();
   // Tabbing must not leave a focused cell behind the sticky row clue.
   async function expectFocusedCellVisible() {
@@ -143,7 +143,8 @@ test(`a ${side}x${side} generated board remains scrollable and operable at ${wid
     const index = Number(await focused.getAttribute('data-cell-index'));
     const clue = page.locator('#board th[scope="row"]').nth(Math.floor(index / side));
     const [cellBox, clueBox, boardBox] = await Promise.all([focused.boundingBox(), clue.boundingBox(), board.boundingBox()]);
-    expect(cellBox.x).toBeGreaterThanOrEqual(clueBox.x + clueBox.width + 2);
+    // The grid's lines are shared, so a visible cell starts right after the clue's line.
+    expect(cellBox.x).toBeGreaterThanOrEqual(clueBox.x + clueBox.width + 1);
     expect(cellBox.x + cellBox.width).toBeLessThanOrEqual(boardBox.x + boardBox.width + 1);
   }
   const steps = Math.min(side, (await cells.count()) - 1);

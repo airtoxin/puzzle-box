@@ -24,13 +24,13 @@ test('creating and playing use separate screens', async ({page}) => {
   await page.locator('#share-puzzle').click();
   await expect(page.locator('#puzzle-url')).toBeVisible();
   const cell = page.locator('#board .cell:not(.fixed)').first();
-  await cell.click(); await expect(cell).toHaveAttribute('data-value', '0');
+  await cell.click(); await expect(cell).toHaveAttribute('data-value', '1');
 
   // Returning to creation keeps the puzzle and answer until a setting changes.
   await page.locator('#mode-create').click();
   await expect(page.locator('#actions')).toBeHidden();
   await page.locator('#go-play').click();
-  await expect(cell).toHaveAttribute('data-value', '0');
+  await expect(cell).toHaveAttribute('data-value', '1');
   await page.locator('#mode-create').click();
   await page.locator('#seed').fill('1');
   await expect(page.locator('#to-play')).toBeHidden();

@@ -91,7 +91,8 @@ test('coupled cells and center edges require a complete joint answer', async ({p
   const used = new Set(artifact.record.solution.loop_edges.map(e => e.join(',')));
   for (let i = 0; i < artifact.edges.length; i++) {
     const edge = page.locator(`[data-edge-index="${i}"]`);
-    if (await edge.isEnabled() && used.has(artifact.edges[i].join(','))) await edge.click();
+    if (await edge.isEnabled() && used.has(artifact.edges[i].join(',')))
+      while (await edge.getAttribute('data-value') !== '1') await edge.click();
   }
   const checked = page.waitForResponse('**/api/check'); await page.locator('#check').click();
   const reply = await checked;
@@ -168,7 +169,7 @@ test('rule-declared controls, hint channels, real generation and answer interact
     const cell = page.getByRole('button', {name: new RegExp(`^${r+1}行${c+1}列:`)});
     if (await cell.isEnabled()) {
       await cell.click();
-      if (generated.record.solution[r][c]) await cell.click();
+      if (!generated.record.solution[r][c]) await cell.click();
     }
   }
   await page.getByRole('button', {name: '解答を確認', exact: true}).click();
@@ -229,15 +230,18 @@ test('keyboard cell entry retains focus and black cells keep contrast on hover',
   await expect(await textContrast(page.getByLabel('黒マス数', {exact: true}), 'borderTopColor')).toBeGreaterThanOrEqual(3);
   await cell.focus();
   await page.keyboard.press('Space');
-  await expect(cell).toHaveAttribute('data-value', '0');
+  await expect(cell).toHaveAttribute('data-value', '1');
   await expect(await textContrast(cell)).toBeGreaterThanOrEqual(4.5);
   await expect.soft(cell).toBeFocused();
   await expect(await textContrast(cell, 'outlineColor')).toBeGreaterThanOrEqual(3);
   // Re-focus even before the fix so the hover regression is independently exercised.
   await cell.focus();
   await page.keyboard.press('Enter');
-  await expect(cell).toHaveAttribute('data-value', '1');
+  await expect(cell).toHaveAttribute('data-value', '0');
   await expect.soft(cell).toBeFocused();
+  // Walk the cycle back round to black to check its hover state.
+  await page.keyboard.press('Enter'); await page.keyboard.press('Enter');
+  await expect(cell).toHaveAttribute('data-value', '1');
   await cell.hover();
   await expect.soft(cell).toHaveCSS('background-color', 'rgb(33, 60, 51)');
   await expect(cell).toHaveCSS('color', 'rgb(255, 255, 255)');
@@ -287,9 +291,9 @@ test('loop declarations, numeric and edge clues, keyboard entry and server answe
   const first = page.locator('.edge:enabled').first();
   await expect(await textContrast(first)).toBeGreaterThanOrEqual(4.5);
   await first.focus(); await page.keyboard.press('Space');
-  await expect(first).toBeFocused(); await expect(first).toHaveAttribute('data-value', '0');
-  await page.keyboard.press('Enter');
   await expect(first).toBeFocused(); await expect(first).toHaveAttribute('data-value', '1');
+  await page.keyboard.press('Enter');
+  await expect(first).toBeFocused(); await expect(first).toHaveAttribute('data-value', '0');
   await first.hover(); await expect(await textContrast(first)).toBeGreaterThanOrEqual(4.5);
   // Enter an incorrect complete candidate first, preserving fixed clues.
   for (const edge of await page.locator('.edge:enabled').all())
@@ -298,7 +302,8 @@ test('loop declarations, numeric and edge clues, keyboard entry and server answe
   await expect(page.locator('#answer-status')).toContainText('まだ正解ではありません');
   for (let i = 0; i < artifact.edges.length; i++) {
     const edge = page.locator(`[data-edge-index="${i}"]`);
-    if (await edge.isEnabled() && artifact.record.solution.some(e => e.join(',') === artifact.edges[i].join(','))) await edge.click();
+    if (await edge.isEnabled() && artifact.record.solution.some(e => e.join(',') === artifact.edges[i].join(',')))
+      while (await edge.getAttribute('data-value') !== '1') await edge.click();
   }
   const checked = page.waitForResponse('**/api/check');
   await page.locator('#check').click();

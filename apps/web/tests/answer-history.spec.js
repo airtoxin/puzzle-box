@@ -13,22 +13,22 @@ for (const family of ['shading', 'slitherlink', 'coupled']) {
     const undo = page.locator('#undo'), redo = page.locator('#redo');
     await expect(undo).toBeDisabled(); await expect(redo).toBeDisabled();
     await target.click(); await target.click();
-    await expect(target).toHaveAttribute('data-value', '1');
-    await undo.click(); await expect(page.locator(selector)).toHaveAttribute('data-value', '0');
+    await expect(target).toHaveAttribute('data-value', '0');
+    await undo.click(); await expect(page.locator(selector)).toHaveAttribute('data-value', '1');
     await undo.click(); await expect(page.locator(selector)).toHaveAttribute('data-value', '-1');
     await expect(undo).toBeDisabled();
-    await redo.click(); await expect(page.locator(selector)).toHaveAttribute('data-value', '0');
+    await redo.click(); await expect(page.locator(selector)).toHaveAttribute('data-value', '1');
     await page.locator(selector).click(); await expect(redo).toBeDisabled();
     await page.locator('#reveal').click(); await expect(undo).toBeDisabled();
     await page.locator('#reveal').click(); await expect(undo).toBeEnabled();
-    await undo.click(); await expect(page.locator(selector)).toHaveAttribute('data-value', '0');
+    await undo.click(); await expect(page.locator(selector)).toHaveAttribute('data-value', '1');
     if (family === 'coupled') {
       const edge = page.locator('.edge:enabled').first();
       const edgeSelector = `[data-edge-index="${await edge.getAttribute('data-edge-index')}"]`;
-      await edge.click(); await expect(page.locator(edgeSelector)).toHaveAttribute('data-value', '0');
+      await edge.click(); await expect(page.locator(edgeSelector)).toHaveAttribute('data-value', '1');
       await undo.click(); await expect(page.locator(edgeSelector)).toHaveAttribute('data-value', '-1');
-      await expect(page.locator(selector)).toHaveAttribute('data-value', '0');
-      await redo.click(); await expect(page.locator(edgeSelector)).toHaveAttribute('data-value', '0');
+      await expect(page.locator(selector)).toHaveAttribute('data-value', '1');
+      await redo.click(); await expect(page.locator(edgeSelector)).toHaveAttribute('data-value', '1');
     }
     await page.locator('#mode-create').click(); await page.locator('#seed').fill('1'); await expect(page.locator('#actions')).toBeHidden();
     await expect(undo).toBeDisabled(); await expect(redo).toBeDisabled();
@@ -42,12 +42,12 @@ test('history retains only the latest 1000 edits', async ({page}) => {
   const selector = `[data-cell-index="${await cell.getAttribute('data-cell-index')}"]`;
   // Native click events exercise the same handlers, without 2001 round trips.
   await cell.evaluate(el => {for (let i = 0; i < 1001; i++) el.click();});
-  await expect(page.locator(selector)).toHaveAttribute('data-value', '1');
-  await page.locator('#undo').evaluate(el => {for (let i = 0; i < 1000; i++) el.click();});
   await expect(page.locator(selector)).toHaveAttribute('data-value', '0');
+  await page.locator('#undo').evaluate(el => {for (let i = 0; i < 1000; i++) el.click();});
+  await expect(page.locator(selector)).toHaveAttribute('data-value', '1');
   await expect(page.locator('#undo')).toBeDisabled();
   await page.locator('#redo').evaluate(el => {for (let i = 0; i < 1000; i++) el.click();});
-  await expect(page.locator(selector)).toHaveAttribute('data-value', '1');
+  await expect(page.locator(selector)).toHaveAttribute('data-value', '0');
   await expect(page.locator('#redo')).toBeDisabled();
 });
 
@@ -62,7 +62,7 @@ test('fixed clues cannot enter history and buttons work with keyboard', async ({
   await page.locator('#undo').focus(); await page.keyboard.press('Space');
   await expect(cell).toHaveAttribute('data-value', '-1');
   await page.locator('#redo').focus(); await page.keyboard.press('Enter');
-  await expect(cell).toHaveAttribute('data-value', '0');
+  await expect(cell).toHaveAttribute('data-value', '1');
   await expect(fixed).toHaveAttribute('data-value', given);
 });
 
@@ -111,7 +111,7 @@ for (const action of ['undo', 'redo']) {
     const response = page.waitForResponse('**/api/restore');
     await page.locator('#load-shared-settings').click(); await waiting;
     await page.locator(`#${action}`).click();
-    const value = action === 'undo' ? '-1' : '0';
+    const value = action === 'undo' ? '-1' : '1';
     await expect(page.locator(selector)).toHaveAttribute('data-value', value);
     release(); await response;
     await page.waitForFunction(() => window.restoreHandled === true);

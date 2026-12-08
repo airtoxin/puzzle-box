@@ -273,23 +273,37 @@ td {
 .room-board .cell {border-radius:0; margin:2px;}
 
 .cell {
-  width:clamp(34px,5.7vw,56px);
-  height:clamp(34px,5.7vw,56px);
+  position:relative;
+  width:clamp(36px,5.7vw,56px);
+  height:clamp(36px,5.7vw,56px);
   padding:0;
-  border:1.5px solid #698374;
+  border:1.5px solid #8c9f92;
   border-radius:5px;
   font-size:1.1rem;
   font-weight:750;
 }
 
+/* Unknown is a quiet tint, white is paper with a small dot, black is solid. */
 .cell[data-value="-1"] {
-  background:#eef1e8;
+  background:#eef0e7;
   color:#526e5e;
 }
 
 .cell[data-value="0"] {
   background:#fff;
   color:#5c7468;
+}
+
+.cell[data-value="0"]:not(.numbered-cell)::before {
+  content:"";
+  position:absolute;
+  left:50%;
+  top:50%;
+  width:7px;
+  height:7px;
+  margin:-3.5px 0 0 -3.5px;
+  border-radius:50%;
+  background:#9db0a5;
 }
 
 .cell[data-value="1"] {
@@ -300,17 +314,18 @@ td {
 
 .cell:disabled {
   opacity:1;
+  cursor:default;
 }
 
-.cell.fixed {
-  border:3px solid #b2803f;
-}
-
+/* A fixed clue keeps its color; a corner notch marks it as given. */
 .cell.fixed::after {
-  content:"•";
-  position:relative;
-  font-size:.65rem;
-  margin-left:2px;
+  content:"";
+  position:absolute;
+  left:0;
+  top:0;
+  border-top:9px solid #b07a35;
+  border-right:9px solid transparent;
+  pointer-events:none;
 }
 
 .numbered-cell {position:relative;}
@@ -323,25 +338,35 @@ td {
 .mixed-numeric-givens .sight-number {position:absolute; left:1px; top:1px; font-size:.6rem;}
 .neighbor-number {font-size:.8rem;}
 .mixed-neighbor-number .neighbor-number {position:absolute; left:1px; bottom:0; font-size:.55rem; line-height:1.2;}
-.neighbor-numbered.fixed::after {display:none;}
 .multi-numeric-board .cell {width:48px; height:48px;}
 .component-number {display:inline-block; font-size:.8rem; border:1px solid currentColor; border-radius:50%; padding:0 2px; line-height:1.3;}
 .mixed-component-number .component-number {position:absolute; right:1px; bottom:0; font-size:.55rem;}
 .mixed-component-number .cell-mark {right:auto; left:50%; transform:translateX(-50%);}
-.component-numbered.fixed::after {display:none;}
 .dense-numeric-board .cell {width:60px; height:60px;}
-.numbered-cell.fixed::after {position:absolute; left:2px; bottom:0; margin:0;}
 
-.loop-board {border-spacing:3px; text-align:center;}
+.loop-board {border-spacing:0; text-align:center;}
 .coupled-board {text-align:center;}
-.vertex {display:block; width:28px; font-size:12px;}
-.loop-clue {display:block; font-size:1.2rem; font-weight:700;}
-.edge {padding:0; border-radius:4px; font-size:1.2rem; color:#213c33; background:#fff;}
-.edge.horizontal {width:48px; height:28px;}
-.edge.vertical {width:28px; height:48px;}
-.edge[data-value="-1"] {color:#526e5e; background:#eef1e8;}
-.edge:disabled {opacity:1;}
-.edge.fixed {border:3px solid #99601f;}
+.vertex {display:block; position:relative; z-index:2; width:28px; font-size:0;}
+.vertex::before {content:""; display:block; width:7px; height:7px; margin:auto; border-radius:50%; background:#26403a;}
+.loop-clue {display:block; width:52px; font-size:1.25rem; font-weight:700;}
+/* An edge is a large hit area; only a thin guide, a line or a small cross shows. */
+.edge {position:relative; overflow:visible; padding:0; border:0; border-radius:0; background:transparent; font-size:.95rem; color:#526e5e;}
+.edge.horizontal {width:52px; height:28px;}
+.edge.vertical {width:28px; height:52px;}
+.edge::before {content:""; position:absolute; background:#26403a; border-radius:3px;}
+.edge.horizontal::before {left:-14px; right:-14px; top:50%; height:5px; margin-top:-2.5px;}
+.edge.vertical::before {top:-14px; bottom:-14px; left:50%; width:5px; margin-left:-2.5px;}
+.edge[data-value="-1"]::before {background:transparent; border:0 dashed #b3bfb5;}
+.edge.horizontal[data-value="-1"]::before {left:0; right:0; height:0; margin:0; border-top-width:1.5px;}
+.edge.vertical[data-value="-1"]::before {top:0; bottom:0; width:0; margin:0; border-left-width:1.5px;}
+.edge[data-value="0"]::before {display:none;}
+.coupled-board .edge.horizontal::before {left:-4px; right:-4px;}
+.coupled-board .edge.vertical::before {top:-4px; bottom:-4px;}
+.coupled-board .edge.horizontal[data-value="-1"]::before {left:0; right:0;}
+.coupled-board .edge.vertical[data-value="-1"]::before {top:0; bottom:0;}
+.edge:disabled {opacity:1; cursor:default;}
+.edge.fixed::after {content:""; position:absolute; left:2px; top:2px; border-top:8px solid #b07a35; border-right:8px solid transparent; pointer-events:none;}
+.edge.fixed[data-value="1"]::before {background:#4a3a1f;}
 
 #status {
   font-size:.9rem;
@@ -439,7 +464,6 @@ footer {
 .component-area-numbered .area-number {position:absolute; right:1px; top:1px; font-size:.6rem;}
 .component-area-numbered .neighbor-number {position:absolute; left:1px; bottom:0; font-size:.55rem; line-height:1.2;}
 .component-area-numbered .component-number {position:absolute; right:1px; bottom:0; font-size:.55rem;}
-.component-area-numbered.fixed::after {display:none;}
 .component-area-numbered .cell-mark {left:50%; right:auto; transform:translateX(-50%);}
 
 /* A color-free count can coexist with seven other numeric meanings. Flow
@@ -450,7 +474,6 @@ footer {
 .orthogonal-count-board .numbered-cell .run-number {grid-column:1 / -1;}
 .orthogonal-count-board .numbered-cell > .orthogonal-number:first-child:nth-last-child(2) {grid-column:1 / -1; font-size:1rem;}
 .orthogonal-count-board .numbered-cell .cell-mark {display:block; position:absolute; left:50%; right:auto; bottom:1px; transform:translateX(-50%); font-size:.65rem;}
-.orthogonal-count-board .numbered-cell.fixed::after {display:none;}
 
 #generated-rules { margin: 1.25rem 0; padding: 1rem; border: 1px solid #ddd; border-radius: 0.6rem; overflow-wrap: anywhere; }
 #generated-rules h3 { margin: 0 0 0.75rem; font-size: 1rem; }
@@ -529,3 +552,32 @@ body:not(.has-puzzle) #to-play {display:none;}
   .fit-board.simple-numeric-board.orthogonal-count-board .numbered-cell {padding:0 0 9px;}
 
 }
+
+/* Cell boards read as one grid: shared thin lines and a firm outer frame. */
+.cell-board {border-collapse:collapse; border-spacing:0;}
+.cell-board td {border:1px solid #c3cdc4;}
+.cell-board td:empty {border:0;}
+.cell-board th {padding:0 6px;}
+.cell-board td.frame-top {border-top:2px solid #3b544b;}
+.cell-board td.frame-bottom {border-bottom:2px solid #3b544b;}
+.cell-board td.frame-left {border-left:2px solid #3b544b;}
+.cell-board td.frame-right {border-right:2px solid #3b544b;}
+.cell-board .cell {display:block; border:0; border-radius:0; margin:0;}
+.cell-board.room-board .room-top {border-top:3px solid #233d33;}
+.cell-board.room-board .room-bottom {border-bottom:3px solid #233d33;}
+.cell-board.room-board .room-left {border-left:3px solid #233d33;}
+.cell-board.room-board .room-right {border-right:3px solid #233d33;}
+.cell-board .cell:not(.next-step-evidence):focus-visible,.edge:focus-visible {outline:3px solid #c27a1e; outline-offset:-3px; z-index:1;}
+
+/* Pressing and dragging paints; keep text selection and the touch scroll out of the way. */
+.board {user-select:none; -webkit-user-select:none; -webkit-tap-highlight-color:transparent;}
+.fit-board :is(.cell,.edge):enabled {touch-action:none;}
+@media(hover:hover) {
+  .cell:enabled:hover {box-shadow:inset 0 0 0 2px #7fa392;}
+  .cell[data-value="1"]:enabled:hover {box-shadow:inset 0 0 0 2px #7fa392;}
+  .edge:enabled:hover[data-value="-1"]::before {border-color:#7fa392; border-top-width:3px;}
+  .edge.vertical:enabled:hover[data-value="-1"]::before {border-top-width:0; border-left-width:3px;}
+  .edge:enabled:hover[data-value="0"] {color:#3b544b;}
+}
+#entry-help {margin:2px 0 0; text-align:center; font-size:.72rem;}
+@media(hover:none) {#entry-help {display:none;}}

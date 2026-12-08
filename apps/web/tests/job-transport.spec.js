@@ -31,7 +31,7 @@ for (const operation of ['generate', 'check']) for (const stage of ['headers', '
       expect(result.status).toBe('ok');
       for (const [index, bit] of result.record.solution.flat().entries()) {
         const cell = page.locator('#board .cell').nth(index);
-        if (await cell.isEnabled()) {await cell.click(); if (bit) await cell.click();}
+        if (await cell.isEnabled()) {await cell.click(); if (!bit) await cell.click();}
       }
     }
     const budget = Number(await page.locator('#budget').inputValue());

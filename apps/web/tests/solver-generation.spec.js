@@ -20,7 +20,7 @@ test('5x5 solver generation, answer checking and download work on mobile', async
     const cell = page.locator('#board .cell').nth(index);
     if (await cell.isEnabled()) {
       await cell.click();
-      if (bit) await cell.click();
+      if (!bit) await cell.click();
     }
   }
   await page.locator('#check').click();
