@@ -91,7 +91,8 @@ test('coupled cells and center edges require a complete joint answer', async ({p
   const used = new Set(artifact.record.solution.loop_edges.map(e => e.join(',')));
   for (let i = 0; i < artifact.edges.length; i++) {
     const edge = page.locator(`[data-edge-index="${i}"]`);
-    if (await edge.isEnabled() && used.has(artifact.edges[i].join(','))) await edge.click();
+    if (await edge.isEnabled() && used.has(artifact.edges[i].join(',')))
+      while (await edge.getAttribute('data-value') !== '1') await edge.click();
   }
   const checked = page.waitForResponse('**/api/check'); await page.locator('#check').click();
   const reply = await checked;
@@ -238,6 +239,9 @@ test('keyboard cell entry retains focus and black cells keep contrast on hover',
   await page.keyboard.press('Enter');
   await expect(cell).toHaveAttribute('data-value', '0');
   await expect.soft(cell).toBeFocused();
+  // Walk the cycle back round to black to check its hover state.
+  await page.keyboard.press('Enter'); await page.keyboard.press('Enter');
+  await expect(cell).toHaveAttribute('data-value', '1');
   await cell.hover();
   await expect.soft(cell).toHaveCSS('background-color', 'rgb(33, 60, 51)');
   await expect(cell).toHaveCSS('color', 'rgb(255, 255, 255)');
@@ -298,7 +302,8 @@ test('loop declarations, numeric and edge clues, keyboard entry and server answe
   await expect(page.locator('#answer-status')).toContainText('まだ正解ではありません');
   for (let i = 0; i < artifact.edges.length; i++) {
     const edge = page.locator(`[data-edge-index="${i}"]`);
-    if (await edge.isEnabled() && artifact.record.solution.some(e => e.join(',') === artifact.edges[i].join(','))) await edge.click();
+    if (await edge.isEnabled() && artifact.record.solution.some(e => e.join(',') === artifact.edges[i].join(',')))
+      while (await edge.getAttribute('data-value') !== '1') await edge.click();
   }
   const checked = page.waitForResponse('**/api/check');
   await page.locator('#check').click();

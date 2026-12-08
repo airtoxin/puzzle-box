@@ -63,7 +63,8 @@ test('large shading boards offer a conditional explanation without changing entr
   await expect(evidence).toHaveCSS('outline-offset', '3px');
   await expect(page.locator('#next-step-result')).toContainText('根拠の対象範囲');
   await cell.click(); await expect(cell).not.toHaveClass(/next-step-target/); await expect(page.locator('.next-step-evidence')).toHaveCount(0); await expect(page.locator('#next-step-result')).toBeEmpty();
-  await cell.click(); await page.locator('#next-step').click();
+  // The first click above already made the cell black, contradicting the explanation.
+  await page.locator('#next-step').click();
   await expect(page.locator('#next-step-result')).toContainText('矛盾');
   await page.locator('#undo').click(); await expect(page.locator('#next-step-result')).toBeEmpty();
   await page.locator('#reveal').click(); await expect(page.locator('#next-step')).toBeDisabled();

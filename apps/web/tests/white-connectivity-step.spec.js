@@ -82,7 +82,7 @@ test('board explains a white connector and clears it after an incorrect entry', 
   await expect(target).toHaveClass(/next-step-target/);
   await expect(page.locator('.next-step-evidence')).toHaveCount(2);
   await expect(page.locator('#next-step-result')).toContainText('通路全体を示すものではありません'); await expect(target).toHaveAttribute('data-value','-1');
-  await target.click(); await target.click(); await page.locator('#next-step').click();
+  await target.click(); await page.locator('#next-step').click();
   await expect(page.locator('#next-step-result')).toContainText('つなげません');
   await expect(target).not.toHaveClass(/next-step-target/);
   await expect(page.locator('.next-step-evidence')).toHaveCount(0);
