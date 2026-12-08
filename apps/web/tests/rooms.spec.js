@@ -32,7 +32,7 @@ test('one declared room editor renders boundaries and keeps rules through answer
   const stream = await (await download).createReadStream(), chunks = [];
   for await (const chunk of stream) chunks.push(chunk);
   expect(JSON.parse(Buffer.concat(chunks).toString('utf8'))).toEqual(result.record);
-  await page.getByLabel('各部屋内で黒をつなぐ', {exact: true}).check();
+  await page.locator('#mode-create').click(); await page.getByLabel('各部屋内で黒をつなぐ', {exact: true}).check();
   await expect(page.locator('#rules textarea[data-kind="region-map"]')).toHaveCount(1);
   await expect(page.locator('#generate')).toBeEnabled();
   const conflict = page.waitForResponse('**/api/generate'); await page.locator('#generate').click();
@@ -61,6 +61,7 @@ test('one declared room editor renders boundaries and keeps rules through answer
   await expect(page.locator('#answer-status')).not.toBeEmpty();
 
   const invalidRooms = [[0,1,0],[0,1,0]];
+  await page.locator('#mode-create').click();
   const invalidPlan = page.waitForResponse(response => {
     if (!response.url().endsWith('/api/plan') || response.request().method() !== 'POST') return false;
     const request = response.request().postDataJSON();

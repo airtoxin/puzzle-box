@@ -33,7 +33,7 @@ test('one false clue composes with non-touching and connected white, without ext
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   await page.locator('#board').screenshot({path:test.info().outputPath('one-false-count-board.png')});
   // Same parameter and channel can be rendered together but constraints conflict.
-  await page.getByLabel('数字の周囲の黒マス数を固定',{exact:true}).check();
+  await page.locator('#mode-create').click(); await page.getByLabel('数字の周囲の黒マス数を固定',{exact:true}).check();
   await page.getByLabel('斜めの4マスも数える',{exact:true}).uncheck();
   await expect(page.locator('#rules textarea:visible')).toHaveCount(2);
   await expect(page.locator('#generate')).toBeEnabled();

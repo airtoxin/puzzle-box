@@ -33,7 +33,7 @@ test('number grid and room boundaries compose and survive answer entry', async (
   await page.setViewportSize({width:390,height:844});
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.locator('#board').screenshot({path:test.info().outputPath('number-room-board.png')});
-  await page.getByLabel('固定数字（行ごとに入力）', {exact:true}).fill('99 99 0\n0 1 0');
+  await page.locator('#mode-create').click(); await page.getByLabel('固定数字（行ごとに入力）', {exact:true}).fill('99 99 0\n0 1 0');
   await expect(page.locator('#generate')).toBeEnabled();
   await expect(page.locator('.cell-number')).toHaveText(['99','99','0','0','1','0']);
   await page.getByLabel('固定数字（行ごとに入力）', {exact:true}).fill('1 x 2\n2 3 2');

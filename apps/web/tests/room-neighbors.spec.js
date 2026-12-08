@@ -29,7 +29,7 @@ test('Shimaguni fragments compose with room connectivity, retained cells and ser
   await page.setViewportSize({width:390,height:844});
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   await page.locator('#board').screenshot({path:test.info().outputPath('shimaguni-board.png')});
-  await page.getByLabel('黒・白のセルヒント',{exact:true}).uncheck();
+  await page.locator('#mode-create').click(); await page.getByLabel('黒・白のセルヒント',{exact:true}).uncheck();
   await page.getByLabel('各行の黒マス数',{exact:true}).check();
   await page.getByLabel('各列の黒マス数',{exact:true}).check();
   await expect(page.locator('#generate')).toBeEnabled();

@@ -26,7 +26,7 @@ for (const black of [true,false]) test(`${black ? 'black' : 'white'} paths use d
   const checked=page.waitForResponse('**/api/check'); await page.locator('#check').click();
   expect(await (await checked).json()).toEqual({status:'ok',correct:true});
   if (black) {
-    await page.getByLabel('同色の最少隣接数', {exact:true}).fill('2');
+    await page.locator('#mode-create').click(); await page.getByLabel('同色の最少隣接数', {exact:true}).fill('2');
     await expect(page.locator('#generate')).toBeEnabled();
     const conflict=page.waitForResponse('**/api/generate'); await page.locator('#generate').click();
     expect((await (await conflict).json()).status).toBe('unsatisfiable');

@@ -24,7 +24,7 @@ test('numbered and unnumbered white rectangles compose, sharing the existing are
   }
   const checked=page.waitForResponse('**/api/check'); await page.locator('#check').click();
   expect(await (await checked).json()).toEqual({status:'ok',correct:true});
-  await page.getByLabel('白い島の面積を数字に合わせる', {exact:true}).check();
+  await page.locator('#mode-create').click(); await page.getByLabel('白い島の面積を数字に合わせる', {exact:true}).check();
   await expect(page.locator('#rules textarea:visible')).toHaveCount(1);
   await expect(page.getByLabel('白い島の面積（0は数字なし）', {exact:true})).toHaveValue('1 0 0\n0 0 0');
   await expect(page.locator('#generate')).toBeEnabled();
@@ -44,7 +44,7 @@ test('zero area entries permit unnumbered white cells, without changing the old 
   const data=await (await generated).json(); expect(data.status).toBe('ok'); expect(data.clues).toEqual([]);
   expect(data.record.solution).toEqual([[0,0,0],[0,0,0]]);
   await expect(page.locator('.area-number')).toHaveCount(0);
-  await page.getByLabel('白い島の面積を数字に合わせる', {exact:true}).check();
+  await page.locator('#mode-create').click(); await page.getByLabel('白い島の面積を数字に合わせる', {exact:true}).check();
   await expect(page.locator('#generate')).toBeEnabled();
   const conflict=page.waitForResponse('**/api/generate'); await page.locator('#generate').click();
   expect((await (await conflict).json()).status).toBe('unsatisfiable');

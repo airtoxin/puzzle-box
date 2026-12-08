@@ -22,13 +22,13 @@ for (const width of [320, 390, 430]) test(`10x10 fits and taps without scrolling
   await expect.poll(() => board.evaluate(el => el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1);
   await page.locator('#share-puzzle').click(); const url = await page.locator('#puzzle-url').inputValue();
   await page.goto(url); await page.reload(); await expect(page.locator('#actions')).toBeVisible();
-  await expect(page.locator('#recipe-editor')).not.toHaveAttribute('open','');
+  await expect(page.locator('#recipe-form')).toBeHidden();
   await expect(page.locator('#generated-rules')).toBeVisible();
   await expect.poll(async () => (await board.boundingBox()).y).toBeGreaterThanOrEqual(0);
   expect((await board.boundingBox()).y).toBeLessThan(300);
   await expect.poll(() => board.evaluate(el => el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1);
   await page.screenshot({path:test.info().outputPath(`shared-${width}.png`)});
-  await page.locator('#recipe-editor > summary').click();
+  await page.locator('#mode-create').click();
   await expect(page.locator('#generate')).toBeVisible();
   await page.locator('#cols').fill('8'); await expect(page.locator('#board .cell')).toHaveCount(80);
   await context.close();

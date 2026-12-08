@@ -402,11 +402,8 @@ footer {
     padding:20px;
     min-height:400px;
   }
-  .intro {
-    padding-bottom:18px;
-  }
   header .badge {
-    font-size:.6rem;
+    display:none;
   }
   .cell {
     width:38px;
@@ -481,12 +478,46 @@ footer {
 .cell.next-step-evidence:focus-visible { outline: 3px solid #99601f; outline-offset: 3px; box-shadow: inset 0 0 0 3px #176187; }
 .cell.next-step-evidence[data-value="1"]:focus-visible { box-shadow: inset 0 0 0 3px #8bd8ff; }
 
-/* Shared puzzles open directly into play; editing remains one disclosure away. */
-#recipe-editor {min-width:0;}
-#recipe-editor > summary {cursor:pointer; padding:12px 0; font-weight:600;}
-.play-first .intro {display:none;}
-.play-first .workspace {display:flex; flex-direction:column;}
-.play-first .result {order:-1; width:100%; box-sizing:border-box; position:static;}
+/* One screen for composing a puzzle and one for solving it. */
+.mode-create .play-only,.mode-play .create-only {display:none!important;}
+header {gap:12px; flex-wrap:wrap;}
+.modes {display:flex; gap:4px; padding:4px; background:#e5ece3; border-radius:10px;}
+.modes button {border:0; background:transparent; padding:7px 20px; font-weight:700; min-height:40px;}
+.modes button[aria-pressed=true],.modes button[aria-pressed=true]:hover:enabled {background:#22654e; color:#fff;}
+.intro {padding:4px 0 18px;}
+.intro h1 {font-size:1.35rem; letter-spacing:-.02em; margin:0 0 2px;}
+.intro p {margin:0; font-size:.88rem;}
+#url-notice:has(#navigation-status:not(:empty)),#url-notice:has(#load-shared-settings:not([hidden])) {background:#fdf3dc; border:1px solid #d9b871; border-radius:10px; padding:12px 16px; margin-bottom:16px; font-size:.85rem;}
+#url-notice p {margin:0;}
+#url-notice p:not(:empty) + button {margin-top:8px;}
+#generate {position:sticky; bottom:12px; z-index:2; box-shadow:0 0 0 6px #f5f4ed;}
+.share-settings {margin-top:18px; font-size:.85rem;}
+.share-settings button {font-size:.8rem;}
+.share-settings input,#puzzle-share input {display:block; width:100%; padding:8px 10px; margin-top:5px; border:1px solid #698374; border-radius:6px; font:inherit; font-size:.8rem;}
+#share-url-fields,#puzzle-url-fields {margin-top:12px;}
+#share-status:empty,#puzzle-share-status:empty,#answer-status:empty,#next-step-result:empty {display:none;}
+#to-play {margin-top:16px;}
+body:not(.has-puzzle) #to-play {display:none;}
+
+.mode-play .workspace {display:block; max-width:760px; margin:auto;}
+.mode-play .result {position:static; min-height:0;}
+.mode-play #status {background:none; padding:0; margin:20px 0 0; font-size:.78rem; color:#60736b;}
+.mode-play:not(.has-puzzle) :is(.result-heading,#board,#board-size,#puzzle-share) {display:none;}
+.mode-play.has-puzzle #play-empty,.restoring #play-empty {display:none;}
+/* Without a puzzle, only a shared puzzle that is still opening has news to report. */
+.mode-play:not(.has-puzzle):not(.restoring) #status {display:none;}
+#play-empty {text-align:center; padding:48px 0 24px;}
+#board-size {font-size:.75rem; padding:5px 10px; margin-top:8px;}
+#entry-note {margin:0; text-align:center;}
+#answer-buttons {justify-content:center;}
+#answer-buttons button {font-size:.9rem; min-height:44px;}
+#check {background:#22654e; color:#fff; border-color:#22654e; font-weight:700;}
+#check:hover:enabled {background:#174d3b!important;}
+#answer-status {text-align:center;}
+#next-step-panel {margin-top:20px; padding-top:16px; border-top:1px solid #dce4d8;}
+#next-step {font-size:.8rem;}
+.fine-print {margin-top:8px; border-top:0; padding-top:0;}
+#puzzle-share {margin-top:20px; padding-top:4px; border-top:1px solid #dce4d8; font-size:.85rem;}
 @media(max-width:760px) {
   .result {padding:10px;}
   .board {padding:16px 0; min-height:0;}

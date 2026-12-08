@@ -30,7 +30,7 @@ for (const family of ['shading', 'slitherlink', 'coupled']) {
       await expect(page.locator(selector)).toHaveAttribute('data-value', '0');
       await redo.click(); await expect(page.locator(edgeSelector)).toHaveAttribute('data-value', '0');
     }
-    await page.locator('#seed').fill('1'); await expect(page.locator('#actions')).toBeHidden();
+    await page.locator('#mode-create').click(); await page.locator('#seed').fill('1'); await expect(page.locator('#actions')).toBeHidden();
     await expect(undo).toBeDisabled(); await expect(redo).toBeDisabled();
   });
 }
@@ -71,7 +71,7 @@ test('generation and shared puzzle restoration reset history', async ({page}) =>
   await page.locator('#generate').click(); await expect(page.locator('#actions')).toBeVisible();
   await page.locator('#share-puzzle').click(); const url = await page.locator('#puzzle-url').inputValue();
   await page.locator('.cell:enabled').first().click(); await expect(page.locator('#undo')).toBeEnabled();
-  await page.locator('#generate').click(); await expect(page.locator('#actions')).toBeVisible();
+  await page.locator('#mode-create').click(); await page.locator('#generate').click(); await expect(page.locator('#actions')).toBeVisible();
   await expect(page.locator('#undo')).toBeDisabled(); await expect(page.locator('#redo')).toBeDisabled();
   await page.locator('.cell:enabled').first().click();
   await page.evaluate(hash => {location.hash = hash;}, new URL(url).hash);

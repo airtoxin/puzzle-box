@@ -30,7 +30,7 @@ test('Nuritwin local components compose with global black connectivity and keep 
   await page.setViewportSize({width:390,height:844});
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   await page.locator('#board').screenshot({path:test.info().outputPath('nuritwin-board.png')});
-  await page.getByLabel('各部屋の対象色の成分数',{exact:true}).fill('0');
+  await page.locator('#mode-create').click(); await page.getByLabel('各部屋の対象色の成分数',{exact:true}).fill('0');
   await expect(page.locator('#generate')).toBeEnabled();
   const conflict=page.waitForResponse('**/api/generate');await page.locator('#generate').click();
   expect((await (await conflict).json()).status).toBe('unsatisfiable');
@@ -41,7 +41,7 @@ test('color and zero component count change visible answers without counting wit
   await page.locator('#rows').fill('1');
   await page.getByLabel('部屋配置（同じ数字が同じ部屋）',{exact:true}).fill('0 0 0');
   for(const [black,count,answer] of [[true,2,'101'],[false,2,'010'],[true,0,'000']]) {
-    await page.getByLabel('成分を数える色は黒（オフなら白）',{exact:true}).setChecked(black);
+    await page.locator('#mode-create').click(); await page.getByLabel('成分を数える色は黒（オフなら白）',{exact:true}).setChecked(black);
     await page.getByLabel('サイズをそろえる色は黒（オフなら白）',{exact:true}).setChecked(black);
     await page.getByLabel('各部屋の対象色の成分数',{exact:true}).fill(String(count));
     await expect(page.locator('#generate')).toBeEnabled();

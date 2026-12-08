@@ -23,7 +23,7 @@ test('room half-turn symmetry selects a unique answer and detects odd-count conf
   }
   const checked=page.waitForResponse('**/api/check'); await page.locator('#check').click();
   expect(await (await checked).json()).toEqual({status:'ok',correct:true});
-  await page.getByLabel('各部屋の黒マス数', {exact:true}).fill('1');
+  await page.locator('#mode-create').click(); await page.getByLabel('各部屋の黒マス数', {exact:true}).fill('1');
   await expect(page.locator('#generate')).toBeEnabled();
   const conflict=page.waitForResponse('**/api/generate'); await page.locator('#generate').click();
   expect((await (await conflict).json()).status).toBe('unsatisfiable');

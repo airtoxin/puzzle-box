@@ -4,7 +4,7 @@ async function expectContainedPage(page) {
   const sizes = await page.evaluate(() => ({viewport: document.documentElement.clientWidth,
     document: document.documentElement.scrollWidth}));
   expect(sizes.document).toBeLessThanOrEqual(sizes.viewport);
-  const form = await page.locator('#recipe-form').boundingBox();
+  const form = await page.locator('.workspace').boundingBox();
   expect(form.x).toBeGreaterThanOrEqual(0);
   expect(form.x + form.width).toBeLessThanOrEqual(sizes.viewport + 1);
 }

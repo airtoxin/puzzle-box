@@ -25,7 +25,7 @@ test('corner connection composes with orthogonal singleton areas without merging
   const checked=page.waitForResponse('**/api/check'); await page.locator('#check').click();
   expect(await (await checked).json()).toEqual({status:'ok',correct:true});
   // Requiring orthogonal white connectivity as well is stronger and conflicts.
-  await page.getByLabel('白マスをつなぐ', {exact:true}).check();
+  await page.locator('#mode-create').click(); await page.getByLabel('白マスをつなぐ', {exact:true}).check();
   await expect(page.locator('#generate')).toBeEnabled();
   const conflict=page.waitForResponse('**/api/generate'); await page.locator('#generate').click();
   expect((await (await conflict).json()).status).toBe('unsatisfiable');
@@ -45,7 +45,7 @@ test('corner-connected color and nonempty controls preserve their distinct meani
   await expect(page.locator('#generate')).toBeEnabled();
   response=page.waitForResponse('**/api/generate'); await page.locator('#generate').click();
   expect((await (await response).json()).record.solution).toEqual([[1,1],[1,1]]);
-  await page.getByLabel('頂点経由でつなぐ色は黒（オフなら白）', {exact:true}).check();
+  await page.locator('#mode-create').click(); await page.getByLabel('頂点経由でつなぐ色は黒（オフなら白）', {exact:true}).check();
   await page.getByLabel('頂点経由でつなぐ色を1つ以上にする', {exact:true}).check();
   await expect(page.locator('#generate')).toBeEnabled();
   response=page.waitForResponse('**/api/generate'); await page.locator('#generate').click();

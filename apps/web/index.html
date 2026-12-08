@@ -7,14 +7,17 @@
   <link rel="stylesheet" href="/style.css">
   <script type="module" src="/app.js"></script>
 </head>
-<body>
-  <header><a class="brand" href="/">▦ Puzzle Box</a><span class="badge" id="hosting-label">LOCAL LAB · セルと辺</span></header>
+<body class="mode-create">
+  <header><a class="brand" href="/">▦ Puzzle Box</a>
+    <nav class="modes" aria-label="画面の切り替え"><button type="button" id="mode-create" aria-pressed="true">つくる</button><button type="button" id="mode-play" aria-pressed="false">あそぶ</button></nav>
+    <span class="badge" id="hosting-label">LOCAL LAB · セルと辺</span></header>
   <main>
-    <section class="intro"><p class="eyebrow">RULES → PUZZLE</p><h1>ルールを選んで、<br>ひとつの問題に。</h1>
+    <section class="intro create-only"><h1>ルールを選んで、ひとつの問題に。</h1>
       <p>同じ盤面にルールを重ねて、唯一解のある小さなパズルを生成します。</p></section>
+    <div id="url-notice"><p id="navigation-status" role="status" aria-live="polite"></p>
+      <button id="load-shared-settings" type="button" hidden>URLの設定を読み込む（現在の問題・回答は消えます）</button></div>
     <div class="workspace">
-      <details id="recipe-editor" open><summary>ルール・生成設定を編集</summary>
-      <form id="recipe-form" aria-busy="true">
+      <form id="recipe-form" class="create-only" aria-busy="true">
         <fieldset id="recipe-fields" disabled>
         <section class="panel"><h2><span>01</span> 盤面と生成条件</h2>
           <label class="parameter">盤面の種類<select id="family"></select></label>
@@ -30,21 +33,27 @@
           <div id="rules"></div></section>
         <section class="panel"><h2><span>03</span> 候補にするヒント</h2><div id="hints"></div>
           <p class="note">不要なヒントは生成時に削減します。数だけで一意にならないときは、セルや辺の固定ヒントも選んでください。</p></section>
-        <div class="share-settings"><button id="share-settings" type="button">設定の共有URLを作成</button>
-          <label class="parameter" for="share-url">共有URL</label><input id="share-url" type="text" readonly>
-          <p class="note">設定URLは同じ条件で新しい問題を生成します。URLには選択した設定が含まれます。公開してよい内容だけを共有してください。完成問題や解答途中の状態は含まれません。</p>
-          <p id="share-status" role="status" aria-live="polite"></p>
-          <p id="navigation-status" role="status" aria-live="polite"></p>
-          <button id="load-shared-settings" type="button" hidden>URLの設定を読み込む（現在の問題・回答は消えます）</button></div>
         <button class="primary" id="generate" type="submit" disabled>この組合せで生成する →</button>
+        <div class="share-settings"><button id="share-settings" type="button">設定の共有URLを作成</button>
+          <div id="share-url-fields" hidden><label class="parameter" for="share-url">共有URL</label><input id="share-url" type="text" readonly>
+          <p class="note">設定URLは同じ条件で新しい問題を生成します。URLには選択した設定が含まれます。公開してよい内容だけを共有してください。完成問題や解答途中の状態は含まれません。</p></div>
+          <p id="share-status" role="status" aria-live="polite"></p></div>
         </fieldset>
-      </form></details>
+      </form>
       <section class="panel result" aria-labelledby="preview-title">
         <div class="result-heading"><h2 id="preview-title">盤面プレビュー</h2><span id="shape" class="badge"></span></div>
-        <p id="plan-note" class="note">ルールの宣言を読み込み中…</p>
+        <p id="plan-note" class="note create-only">ルールの宣言を読み込み中…</p>
         <button type="button" id="board-size" aria-pressed="false">原寸で表示</button>
         <div id="board" class="board" role="region" tabindex="0" aria-label="パズル盤面"></div>
-        <section id="generated-rules" aria-labelledby="generated-rules-title" hidden>
+        <div id="play-empty" class="play-only"><p>まだ問題がありません。「つくる」でルールを選んで生成すると、ここで遊べます。</p>
+          <button type="button" id="go-create">問題をつくる →</button></div>
+        <div id="actions" class="play-only" hidden><p class="note" id="entry-note"></p>
+          <div class="actions" id="answer-buttons"><button type="button" id="undo" disabled>一手戻す</button><button type="button" id="redo" disabled>やり直す</button><button type="button" id="check">解答を確認</button><button type="button" id="reveal">答えを表示</button></div>
+          <p id="answer-status" role="status"></p>
+          <div id="next-step-panel" hidden><button type="button" id="next-step">根拠つきの一手を見る</button><p id="next-step-result" role="status" aria-live="polite"></p>
+            <details class="fine-print"><summary>この機能の前提</summary><p class="note">現在の入力が正しいと仮定します。個数・行列ヒント・黒の非接触（10マス以下の行列で配置が8通り以下の場合を含む）・白2×2禁止・白連結の通路に限って調べます。白連結では入力済みの白をつなぐ必須通路と、候補配置で別の白から孤立する白を調べます。白を1つ以上にする条件だけからは推論しません。入力の正しさや、他のルールで進めるかは検証しません。</p></details></div>
+        </div>
+        <section id="generated-rules" class="play-only" aria-labelledby="generated-rules-title" hidden>
           <h3 id="generated-rules-title">この問題のルール</h3>
           <ul id="generated-rules-list"></ul>
           <div id="generated-clues" hidden>
@@ -52,15 +61,17 @@
             <ul id="generated-clues-list"></ul>
           </div>
         </section>
+        <div id="puzzle-share" class="play-only">
+          <div class="actions"><button type="button" id="share-puzzle">この問題の共有URLを作成</button>
+            <button type="button" id="download">問題JSONを保存</button></div>
+          <div id="puzzle-url-fields" hidden><label class="parameter" for="puzzle-url">問題の共有URL</label><input id="puzzle-url" type="text" readonly><p class="note">同じ盤面とヒント、設定をURLに含めます。公開してよい内容だけ共有してください。途中の回答や答えは含まれません。開く際に唯一解を検証します。</p></div>
+          <p id="puzzle-share-status" role="status"></p><p id="download-note" class="note" hidden>共有問題は唯一解を確認しますが、ヒントの既約性は再検証しないためJSON保存はできません。</p></div>
         <p id="status" role="status" aria-live="polite">ルールを読み込んでいます…</p>
         <button id="retry-catalog" type="button" hidden>読み込みを再試行</button>
         <button id="retry-plan" type="button" hidden>プレビューを再試行</button>
-        <div id="actions" hidden><p class="note" id="entry-note"></p>
-          <div id="next-step-panel" hidden><button type="button" id="next-step">根拠つきの一手を見る</button><p class="note">現在の入力が正しいと仮定します。個数・行列ヒント・黒の非接触（10マス以下の行列で配置が8通り以下の場合を含む）・白2×2禁止・白連結の通路に限って調べます。白連結では入力済みの白をつなぐ必須通路と、候補配置で別の白から孤立する白を調べます。白を1つ以上にする条件だけからは推論しません。入力の正しさや、他のルールで進めるかは検証しません。</p><p id="next-step-result" role="status" aria-live="polite"></p></div>
-          <div class="actions" id="answer-buttons"><button type="button" id="undo" disabled>一手戻す</button><button type="button" id="redo" disabled>やり直す</button><button type="button" id="check">解答を確認</button><button type="button" id="reveal">答えを表示</button>
-            <button type="button" id="share-puzzle">この問題の共有URLを作成</button>
-              <button type="button" id="download">問題JSONを保存</button></div><label for="puzzle-url">問題の共有URL</label><input id="puzzle-url" type="text" readonly><p class="note">同じ盤面とヒント、設定をURLに含めます。公開してよい内容だけ共有してください。途中の回答や答えは含まれません。開く際に唯一解を検証します。</p><p id="puzzle-share-status" role="status"></p><p id="download-note" class="note" hidden>共有問題は唯一解を確認しますが、ヒントの既約性は再検証しないためJSON保存はできません。</p><p id="answer-status" role="status"></p></div>
-        <details><summary>この実験でできること・できないこと</summary>
+        <div id="to-play" class="create-only"><button type="button" class="primary" id="go-play">この問題を遊ぶ →</button>
+          <p class="note">設定を変えると、生成した問題と解答は消えます。</p></div>
+        <details class="create-only"><summary>この実験でできること・できないこと</summary>
           <ul id="capabilities"><li>対応する盤面とルールを読み込み中です。</li></ul>
           <p>各盤面のカタログからルールとヒントを選びます。数字・部屋・丸などの指定欄は、必要とするルールを選ぶと表示されます。盤面の種類をまたぐ自由な混在、矢印配置の編集、自作Pythonのアップロードは未対応です。選べる組合せでも、条件の矛盾や計算予算により生成できない場合があります。</p>
           <p>唯一解とヒントの既約性は、人が推論だけで解けることや最小ヒント数を意味しません。答えは通常表示では隠しますが、ブラウザ内のデータと保存JSONには含まれます。</p>

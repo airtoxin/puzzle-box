@@ -82,7 +82,7 @@ test('unsupported deductions stop honestly and non-shading boards do not offer t
   await page.locator('#next-step').click();
   await expect(page.locator('#next-step-result')).toContainText('次の一手が見つかりません');
   await expect(page.locator('#next-step-result')).toContainText('他のルール');
-  await page.locator('#family').selectOption('coupled'); await expect(page.locator('#generate')).toBeEnabled();
+  await page.locator('#mode-create').click(); await page.locator('#family').selectOption('coupled'); await expect(page.locator('#generate')).toBeEnabled();
   await page.locator('#generate').click(); await expect(page.locator('#actions')).toBeVisible();
   await expect(page.locator('#next-step-panel')).toBeHidden();
 });
