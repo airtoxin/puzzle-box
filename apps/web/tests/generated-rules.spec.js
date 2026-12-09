@@ -1,4 +1,4 @@
-import {test, expect} from '@playwright/test';
+import {test, expect} from './manual-grids.js';
 
 test('generated rules track the successful puzzle across edits, failure and regeneration', async ({page}) => {
   await page.goto('/');

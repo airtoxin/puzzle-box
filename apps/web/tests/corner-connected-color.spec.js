@@ -1,4 +1,4 @@
-import {test, expect} from '@playwright/test';
+import {test, expect} from './manual-grids.js';
 
 test('corner connection composes with orthogonal singleton areas without merging them', async ({page}) => {
   const errors=[]; page.on('pageerror', e => errors.push(e.message));

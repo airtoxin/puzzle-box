@@ -1,4 +1,4 @@
-import {test, expect} from '@playwright/test';
+import {test, expect} from './manual-grids.js';
 
 test('tetromino contact supports and checks a six by six board', async ({page}) => {
   await page.goto('/');

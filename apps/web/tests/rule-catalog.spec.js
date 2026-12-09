@@ -1,4 +1,4 @@
-import {test, expect} from '@playwright/test';
+import {test, expect} from './manual-grids.js';
 
 test('search and groups preserve selections, parameters, and generated output', async ({page}) => {
   const errors = []; page.on('pageerror', e => errors.push(e.message));

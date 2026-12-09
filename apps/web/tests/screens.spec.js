@@ -1,4 +1,4 @@
-import {test, expect} from '@playwright/test';
+import {test, expect} from './manual-grids.js';
 
 test('creating and playing use separate screens', async ({page}) => {
   await page.goto('/'); await expect(page.locator('#generate')).toBeEnabled();

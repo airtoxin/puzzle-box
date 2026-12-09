@@ -1,4 +1,4 @@
-import {test, expect} from '@playwright/test';
+import {test, expect} from './manual-grids.js';
 
 test('maximum run length changes an actual room and connectivity composition', async ({page}) => {
   const errors=[]; page.on('pageerror', e => errors.push(e.message));

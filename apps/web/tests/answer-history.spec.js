@@ -1,4 +1,4 @@
-import {test, expect} from '@playwright/test';
+import {test, expect} from './manual-grids.js';
 
 for (const family of ['shading', 'slitherlink', 'coupled']) {
   test(`answer history is reversible and isolated for ${family}`, async ({page}) => {

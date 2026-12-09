@@ -1,4 +1,4 @@
-import {test, expect} from '@playwright/test';
+import {test, expect} from './manual-grids.js';
 
 test('numbered and unnumbered white rectangles compose, sharing the existing area editor', async ({page}) => {
   const errors=[]; page.on('pageerror', e => errors.push(e.message));
@@ -27,9 +27,8 @@ test('numbered and unnumbered white rectangles compose, sharing the existing are
   await page.locator('#mode-create').click(); await page.getByLabel('白い島の面積を数字に合わせる', {exact:true}).check();
   await expect(page.locator('#rules textarea:visible')).toHaveCount(1);
   await expect(page.getByLabel('白い島の面積（0は数字なし）', {exact:true})).toHaveValue('1 0 0\n0 0 0');
-  await expect(page.locator('#generate')).toBeEnabled();
-  const conflict=page.waitForResponse('**/api/generate'); await page.locator('#generate').click();
-  expect((await (await conflict).json()).status).toBe('unsatisfiable');
+  await expect(page.locator('#status')).toContainText('どちらか一方だけを選んでください');
+  await expect(page.locator('#generate')).toBeDisabled();
   expect(errors).toEqual([]);
 });
 
@@ -45,7 +44,6 @@ test('zero area entries permit unnumbered white cells, without changing the old 
   expect(data.record.solution).toEqual([[0,0,0],[0,0,0]]);
   await expect(page.locator('.area-number')).toHaveCount(0);
   await page.locator('#mode-create').click(); await page.getByLabel('白い島の面積を数字に合わせる', {exact:true}).check();
-  await expect(page.locator('#generate')).toBeEnabled();
-  const conflict=page.waitForResponse('**/api/generate'); await page.locator('#generate').click();
-  expect((await (await conflict).json()).status).toBe('unsatisfiable');
+  await expect(page.locator('#status')).toContainText('どちらか一方だけを選んでください');
+  await expect(page.locator('#generate')).toBeDisabled();
 });

@@ -4,6 +4,7 @@ import platform
 import ortools
 from puzzle_defs import RegionPlacementRecipe, ShadingPuzzle, SlitherlinkPuzzle, SlitherlinkRecipe, YajilinPuzzle, YajilinRecipe
 from web_catalog import read_request
+from auto_shading import AutoShadingRecipe
 from web_answers import read_clues
 from generate_shading import encode_record
 from generate_slitherlink import edge_record
@@ -16,6 +17,8 @@ def read_restore(data: Any):
         raise ValueError("Unsupported puzzle format")
     request = read_request(data["request"])
     recipe = request.recipe
+    if isinstance(recipe, AutoShadingRecipe):
+        raise ValueError("A puzzle is defined by concrete grids, not by automatic ones")
     if isinstance(recipe, RegionPlacementRecipe):
         from web_regions import read_clues as region_clues
         region_clues(recipe, data["clues"])
@@ -29,6 +32,7 @@ def read_restore(data: Any):
 def restore(data: Any) -> dict[str, Any]:
     request = read_restore(data)
     recipe = request.recipe
+    assert not isinstance(recipe, AutoShadingRecipe)  # read_restore refuses automatic grids.
     if isinstance(recipe, RegionPlacementRecipe):
         from web_regions import restore as restore_regions
         return restore_regions(request, data)

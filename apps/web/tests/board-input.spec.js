@@ -1,4 +1,4 @@
-import {test, expect} from '@playwright/test';
+import {test, expect} from './manual-grids.js';
 
 async function generate(page, family, rows, cols) {
   await page.goto('/');

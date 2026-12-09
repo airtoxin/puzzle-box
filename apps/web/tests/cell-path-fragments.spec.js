@@ -1,4 +1,4 @@
-import {test, expect} from '@playwright/test';
+import {test, expect} from './manual-grids.js';
 
 for (const black of [true,false]) test(`${black ? 'black' : 'white'} paths use declared degree and endpoint controls`, async ({page}) => {
   const errors=[]; page.on('pageerror',e => errors.push(e.message));

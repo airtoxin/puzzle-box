@@ -1,4 +1,4 @@
-import {test, expect} from '@playwright/test';
+import {test, expect} from './manual-grids.js';
 
 const title='色を固定せず上下左右の黒数を指定';
 const field='上下左右の黒数（. は数字なし、0も有効）';

@@ -1,4 +1,4 @@
-import {test, expect} from '@playwright/test';
+import {test, expect} from './manual-grids.js';
 for (const family of ['shading', 'slitherlink', 'coupled']) {
   test(`${family} puzzle share round trip`, async ({page, browser}) => {
     await page.goto('/'); await expect(page.locator('#generate')).toBeEnabled();

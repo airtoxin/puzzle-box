@@ -1,4 +1,4 @@
-import {test, expect} from '@playwright/test';
+import {test, expect} from './manual-grids.js';
 
 test('catalog loading prevents edits until defaults and controls are ready', async ({page}) => {
   let releaseCatalog;

@@ -80,6 +80,7 @@ class Puzzle:
         self._features: set[str] = set()
         self._require_unique = False
         self._indicator_count = 0
+        self._suggested = False
 
     @property
     def features(self) -> frozenset[str]:
@@ -428,6 +429,19 @@ class Puzzle:
             return None
         return result.solution
 
+    def suggest(self, var: Var, value: int) -> None:
+        """Offer a starting value for a variable; the solver may ignore it.
+
+        A suggestion is not a constraint and never changes which answers exist.
+        It only steers which answer a search finds first, for variety.
+        """
+        if var._model is not self._model:
+            raise ValueError("Suggested variables must belong to this Puzzle")
+        if type(value) is not int:
+            raise ValueError("A suggested value must be an integer")
+        self._model.add_hint(cast(cp_model.IntVar, var._internal), value)
+        self._suggested = True
+
     def exclude_solution(self, solution: Solution) -> None:
         """Exclude one visible answer and all of its auxiliary witnesses."""
         variables = self._vars if self._solution_vars is None else self._solution_vars
@@ -482,6 +496,10 @@ class Puzzle:
                 if remaining <= 0:
                     return solver, cp_model.UNKNOWN
                 solver.parameters.max_time_in_seconds = remaining
+            if self._suggested:
+                # Presolve fixes free variables before the search reads the
+                # suggestions; without it the search starts from them.
+                solver.parameters.cp_model_presolve = False
             status = solver.solve(model)
             if status == cp_model.MODEL_INVALID:
                 raise ValueError("Invalid solver model")

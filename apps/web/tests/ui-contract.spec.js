@@ -1,4 +1,4 @@
-import {test, expect} from '@playwright/test';
+import {test, expect} from './manual-grids.js';
 import {assertRenderablePlan, assertRenderableClues, UnsupportedUiError} from '../plan-contract.js';
 
 test('unselected clues do not require channels, and unknown clue kinds are rejected', () => {

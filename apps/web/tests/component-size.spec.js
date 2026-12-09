@@ -1,4 +1,4 @@
-import {test, expect} from '@playwright/test';
+import {test, expect} from './manual-grids.js';
 
 test('fixed components generate both colors and distinguish a connectivity conflict', async ({page}) => {
   const errors=[]; page.on('pageerror',e => errors.push(e.message));
