@@ -2,7 +2,7 @@
 
 from typing import Any
 
-from puzzle_defs import (SlitherlinkRecipe, YajilinRecipe, YajilinAnswer,
+from puzzle_defs import (RegionPlacementRecipe, SlitherlinkRecipe, YajilinRecipe, YajilinAnswer,
                          CellEdgeCountClue, EdgeStateClue, RowCountClue, ColumnCountClue,
                          BlackCellClue, ArrowCountClue)
 from generate_shading import read_clue as shading_clue
@@ -32,7 +32,11 @@ def read_check(data: Any):
         count = 2*recipe.rows*recipe.cols+recipe.rows+recipe.cols if isinstance(recipe, SlitherlinkRecipe) else recipe.rows*recipe.cols
         if data["format"] != FORMAT or not binary(data["answer"], count):
             raise ValueError("A v1 answer must contain one 0 or 1 for every cell or edge")
-    read_clues(recipe, data["clues"], count)
+    if isinstance(recipe, RegionPlacementRecipe):
+        from web_regions import read_clues as region_clues
+        region_clues(recipe, data["clues"])
+    else:
+        read_clues(recipe, data["clues"], count)
     return request
 
 
@@ -90,6 +94,9 @@ def read_clues(recipe: Any, clue_data: Any, count: int) -> list[Any]:
 def check_answer(data: Any) -> dict[str, Any]:
     request = read_check(data)
     recipe = request.recipe
+    if isinstance(recipe, RegionPlacementRecipe):
+        from web_regions import check_answer as check_regions
+        return check_regions(request, data["clues"], data["answer"])
     if isinstance(recipe, YajilinRecipe):
         from web_coupled import completions, full_clues
         cells, edges, answers = completions(recipe)

@@ -2,7 +2,7 @@
 from typing import Any
 import platform
 import ortools
-from puzzle_defs import ShadingPuzzle, SlitherlinkPuzzle, SlitherlinkRecipe, YajilinPuzzle, YajilinRecipe
+from puzzle_defs import RegionPlacementRecipe, ShadingPuzzle, SlitherlinkPuzzle, SlitherlinkRecipe, YajilinPuzzle, YajilinRecipe
 from web_catalog import read_request
 from web_answers import read_clues
 from generate_shading import encode_record
@@ -16,6 +16,10 @@ def read_restore(data: Any):
         raise ValueError("Unsupported puzzle format")
     request = read_request(data["request"])
     recipe = request.recipe
+    if isinstance(recipe, RegionPlacementRecipe):
+        from web_regions import read_clues as region_clues
+        region_clues(recipe, data["clues"])
+        return request
     rows, cols = recipe.rows, recipe.cols
     count = (rows*cols + 2*rows*cols-rows-cols if isinstance(recipe, YajilinRecipe)
              else 2*rows*cols+rows+cols if isinstance(recipe, SlitherlinkRecipe) else rows*cols)
@@ -25,6 +29,9 @@ def read_restore(data: Any):
 def restore(data: Any) -> dict[str, Any]:
     request = read_restore(data)
     recipe = request.recipe
+    if isinstance(recipe, RegionPlacementRecipe):
+        from web_regions import restore as restore_regions
+        return restore_regions(request, data)
     rows, cols = recipe.rows, recipe.cols
     count = (rows*cols + 2*rows*cols-rows-cols if isinstance(recipe, YajilinRecipe)
              else 2*rows*cols+rows+cols if isinstance(recipe, SlitherlinkRecipe) else rows*cols)
