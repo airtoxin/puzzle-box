@@ -1,3 +1,4 @@
+import {WankoDeck} from './wanko.js';
 import {nextShadingStep} from './next-shading-step.js';
 import {UnsupportedUiError, canonicalRunClues, assertRenderablePlan, assertRenderableClues} from './plan-contract.js';
 
@@ -7,6 +8,7 @@ let catalog, profile, plan, artifact, input = [], fixed = new Set(), revision = 
 let selected = new Map();
 let hints = new Map();
 let undoStack = [], redoStack = [], showingAnswer = false;
+let wankoDeck, wankoCurrent, wankoLoading = false, wankoServed = 0, wankoSolvedCount = 0;
 const historyLimit = 1000;
 function updateHistoryButtons() {
   $('undo').disabled = showingAnswer || !undoStack.length;
@@ -220,6 +222,7 @@ async function post(path, data) {
   return fetchJsonWithTimeout(path, options, (budget + 15) * 1000);
 }
 function clearArtifact() {
+  wankoCurrent = undefined; document.body.classList.remove('wanko'); $('wanko-bar').hidden = true; $('wanko-next').classList.remove('ready');
   resetHistory(); clearNextStep();
   setUrlField('puzzle-url', ''); $('puzzle-share-status').textContent = '';
   artifact = undefined; document.body.classList.remove('has-puzzle'); $('generated-rules').hidden = true; $('generated-rules-list').replaceChildren(); $('generated-clues-list').replaceChildren(); $('generated-clues').hidden = true; $('actions').hidden = true; $('answer-status').textContent = '';
@@ -789,17 +792,21 @@ $('check').addEventListener('click', async () => {
       : isRegions() ? input.map(value => Number(value === 1)) : [...input];
     const result = await post('/api/check', {format: isCoupled() ? 'puzzle-box/web-answer-v2' : 'puzzle-box/web-answer-v1', request: artifact.request, clues: artifact.clues, answer});
     $('answer-status').textContent = result.status === 'ok' && typeof result.correct === 'boolean'
-      ? (result.correct ? '正解です。すべてのルールとヒントを満たしています。' : 'まだ正解ではありません。ルールとヒントを確認してください。')
+      ? (result.correct ? (wankoSolved(), '正解です。すべてのルールとヒントを満たしています。') : 'まだ正解ではありません。ルールとヒントを確認してください。')
       : result.status === 'ok' || result.status === 'unconfirmed'
         ? '解答を検証できませんでした。正誤は未確定です。'
         : messages[result.status] || '解答を検証できませんでした。正誤は未確定です。';
   } catch {$('answer-status').textContent = '通信が途切れたか、待ち時間の上限に達しました。解答の正しさは未確認です。';}
-  finally {form.inert = $('board').inert = $('answer-buttons').inert = false; $('check').focus();}
+  finally {
+    form.inert = $('board').inert = $('answer-buttons').inert = false;
+    (wankoCurrent?.solved ? $('wanko-next') : $('check')).focus();
+  }
 });
 $('reveal').addEventListener('click', () => {
   if (!artifact) return;
   cancelPendingShare();
-  showingAnswer = !showingAnswer; renderBoard(showingAnswer); updateHistoryButtons(); clearNextStep();
+  showingAnswer = !showingAnswer; renderBoard(showingAnswer);
+  if (showingAnswer && wankoCurrent && !wankoCurrent.solved) {wankoCurrent.revealed = true; renderWankoTally();} updateHistoryButtons(); clearNextStep();
   $('next-step').disabled = showingAnswer;
   $('reveal').textContent = showingAnswer ? '自分の解答へ戻る' : '答えを表示';
 });
@@ -831,7 +838,7 @@ async function loadCatalog() {
     $('recipe-fields').disabled = true;
     let loadingHash, loaded;
     do { loadingHash = location.hash; loaded = await restoreSharedSettings(); } while (loadingHash !== location.hash);
-    catalogReady = true;
+    catalogReady = true; $('wanko-begin').disabled = false;
     $('recipe-fields').disabled = false;
     if (loaded !== 'puzzle') refresh();
   } catch {
@@ -919,6 +926,59 @@ function validateSharedControls(request) {
     ({$, form, profile, selected, hints, artifact} = saved); validatingShare = false;
   }
 }
+// Wanko-soba mode: serve verified puzzles from a prebuilt bank, one after
+// another, without asking the server to generate. Answers are still checked
+// by the server like any other puzzle.
+function renderWankoTally() {
+  const {request, revealed, solved} = wankoCurrent;
+  const rules = request.rules.map(({id}) => catalog.profiles.find(p => p.id === request.family).rules.find(rule => rule.identifier === id).label);
+  $('wanko-tally').replaceChildren(node('strong', `${wankoServed}杯目`), ` · 完食 ${wankoSolvedCount}杯`,
+    node('span', `${request.rows} × ${request.cols} · ${rules.join(' ＋ ')}`, 'wanko-rules'));
+  $('wanko-status').textContent = solved ? '完食！ 次の一杯をどうぞ。' : revealed ? '答えを見た一杯は完食に数えません。' : '';
+  $('wanko-next').classList.toggle('ready', Boolean(solved));
+}
+function wankoSolved() {
+  if (!wankoCurrent || wankoCurrent.solved || wankoCurrent.revealed || showingAnswer) return;
+  wankoCurrent.solved = true; ++wankoSolvedCount; renderWankoTally();
+}
+async function serveWanko(same) {
+  if (!catalogReady || wankoLoading || form.inert || (same && !wankoCurrent)) return;
+  const startRevision = revision, current = wankoCurrent?.item;
+  wankoLoading = true;
+  for (const id of ['wanko-begin', 'wanko-next', 'wanko-same']) $(id).disabled = true;
+  const say = text => {$(current ? 'wanko-status' : 'wanko-begin-status').textContent = text;};
+  if (!wankoDeck) say('問題を読み込んでいます…');
+  try {
+    if (!wankoDeck) wankoDeck = new WankoDeck(await fetchJsonWithTimeout('/wanko-bank.json'));
+    say('');
+    if (revision !== startRevision || form.inert) return;
+    const item = wankoDeck.pick(current, same), {request} = item;
+    if (item.status !== 'ok' || item.evidence?.unique !== true || item.evidence?.irreducible !== true)
+      throw new Error('unverified wanko puzzle');
+    validateSharedControls(request);
+    assertRenderablePlan(item.plan, request);
+    assertRenderableClues(item.clues, item.plan, request);
+    cancelPendingShare(); clearTimeout(timer); ++settingsRevision; ++revision;
+    setUrlField('share-url', ''); $('share-status').textContent = '';
+    applySharedSettings(request); clearArtifact();
+    // installPuzzle keeps its own copy; the deck compares bank entries by identity.
+    installPuzzle(request, structuredClone(item));
+    renderPlanDescription(); $('generate').disabled = false;
+    $('status').textContent = 'わんこそば：事前に唯一解・ヒント既約性を検証した問題です。';
+    wankoCurrent = {item, request, solved: false, revealed: false}; ++wankoServed;
+    document.body.classList.add('wanko'); $('wanko-bar').hidden = false; renderWankoTally();
+    window.scrollTo(0, 0);
+  } catch {
+    say('問題を読み込めませんでした。もう一度お試しください。');
+  } finally {
+    wankoLoading = false;
+    for (const id of ['wanko-begin', 'wanko-next', 'wanko-same']) $(id).disabled = false;
+  }
+}
+$('wanko-begin').addEventListener('click', () => serveWanko(false));
+$('wanko-next').addEventListener('click', () => serveWanko(false));
+$('wanko-same').addEventListener('click', () => serveWanko(true));
+
 let shareNavigation = 0, catalogReady = false, sharePending = false;
 function cancelPendingShare() {
   if (!sharePending) return false;
