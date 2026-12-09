@@ -1,4 +1,4 @@
-import {test,expect} from '@playwright/test';
+import {test,expect} from './manual-grids.js';
 
 async function start(page) {
   const reply=page.waitForResponse('**/api/catalog');await page.goto('/');

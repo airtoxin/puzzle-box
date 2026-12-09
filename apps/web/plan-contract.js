@@ -93,24 +93,31 @@ export function assertRenderablePlan(candidate, request) {
   if (renderer.required.some(name => !seen.has(name))) throw new UnsupportedUiError();
   if (!Array.isArray(request.clue_kinds) || request.clue_kinds.some(clue =>
     !Object.hasOwn(clueChannels[request.family], clue) || !seen.has(clueChannels[request.family][clue]))) throw new UnsupportedUiError();
-  const requestedRuns = request.rules.filter(r => Object.hasOwn(r.parameters,'run_clues')).map(r => r.parameters.run_clues);
-  if (seen.has('black-runs') !== (requestedRuns.length > 0) || !seen.has('black-runs') && candidate.black_run_clues !== undefined) throw new UnsupportedUiError();
-  if (seen.has('black-runs')) {
+  // A grid requested as 'auto' is made by the generator: the plan for such a
+  // request carries no grid for it, and the plan of the result carries one.
+  const typed = parameter => {
+    const values = request.rules.filter(r => Object.hasOwn(r.parameters, parameter)).map(r => r.parameters[parameter]);
+    if (values.some(value => value === 'auto') && values.some(value => value !== 'auto')) throw new UnsupportedUiError();
+    return {used: values.length > 0, grids: values.filter(value => value !== 'auto')};
+  };
+  const runs = typed('run_clues'), requestedRuns = runs.grids;
+  if (seen.has('black-runs') !== runs.used || !requestedRuns.length && candidate.black_run_clues !== undefined) throw new UnsupportedUiError();
+  if (requestedRuns.length) {
     const shown = JSON.stringify(canonicalRunClues(candidate.black_run_clues,candidate.rows,candidate.cols));
     if (requestedRuns.some(g => JSON.stringify(canonicalRunClues(g,candidate.rows,candidate.cols)) !== shown)) throw new UnsupportedUiError();
   }
-  const requestedRooms = request.rules.filter(r => Object.hasOwn(r.parameters, 'rooms')).map(r => r.parameters.rooms);
-  if (seen.has('rooms') !== (requestedRooms.length > 0) || !seen.has('rooms') && candidate.rooms !== undefined) throw new UnsupportedUiError();
-  if (seen.has('rooms')) {
+  const rooms = typed('rooms'), requestedRooms = rooms.grids;
+  if (seen.has('rooms') !== rooms.used || !requestedRooms.length && candidate.rooms !== undefined) throw new UnsupportedUiError();
+  if (requestedRooms.length) {
     const shown = JSON.stringify(canonicalRooms(candidate.rooms, candidate.rows, candidate.cols));
     if (requestedRooms.some(rooms => JSON.stringify(canonicalRooms(rooms, candidate.rows, candidate.cols)) !== shown)) throw new UnsupportedUiError();
   }
   for (const [parameter, channel, payload, maximum = 99, nullable = false] of [['numbers','numbers','numbers'],
     ['orthogonal_counts','orthogonal-counts','orthogonal_counts',4,true], ['component_areas','component-areas','component_areas'], ['counts','sight-counts','sight_counts'], ['areas','island-areas','island_areas'],
     ['neighbor_counts','neighbor-counts','neighbor_counts',8,true], ['component_counts','component-counts','component_counts',99,true], ['markers','endpoint-markers','endpoint_markers',1]]) {
-    const requested = request.rules.filter(r => Object.hasOwn(r.parameters, parameter)).map(r => r.parameters[parameter]);
-    if (seen.has(channel) !== (requested.length > 0) || !seen.has(channel) && candidate[payload] !== undefined) throw new UnsupportedUiError();
-    if (seen.has(channel)) {
+    const {used, grids: requested} = typed(parameter);
+    if (seen.has(channel) !== used || !requested.length && candidate[payload] !== undefined) throw new UnsupportedUiError();
+    if (requested.length) {
       const shown = JSON.stringify(checkedGrid(candidate[payload], candidate.rows, candidate.cols, maximum, nullable));
       if (requested.some(grid => JSON.stringify(checkedGrid(grid, candidate.rows, candidate.cols, maximum, nullable)) !== shown)) throw new UnsupportedUiError();
     }

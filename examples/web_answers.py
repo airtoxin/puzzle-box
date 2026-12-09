@@ -9,6 +9,7 @@ from generate_shading import read_clue as shading_clue
 from generate_slitherlink import read_clue as loop_clue
 from generate_yajilin import read_clue as coupled_clue
 from web_catalog import read_request
+from auto_shading import AutoShadingRecipe
 
 FORMAT = "puzzle-box/web-answer-v1"
 JOINT_FORMAT = "puzzle-box/web-answer-v2"
@@ -20,6 +21,8 @@ def read_check(data: Any):
         raise ValueError("Unsupported answer format or missing/unknown fields")
     request = read_request(data["request"])
     recipe = request.recipe
+    if isinstance(recipe, AutoShadingRecipe):
+        raise ValueError("A puzzle is defined by concrete grids, not by automatic ones")
     def binary(values, size):
         return type(values) is list and len(values) == size and all(type(v) is int and v in (0, 1) for v in values)
     if isinstance(recipe, YajilinRecipe):
@@ -94,6 +97,7 @@ def read_clues(recipe: Any, clue_data: Any, count: int) -> list[Any]:
 def check_answer(data: Any) -> dict[str, Any]:
     request = read_check(data)
     recipe = request.recipe
+    assert not isinstance(recipe, AutoShadingRecipe)  # read_check refuses automatic grids.
     if isinstance(recipe, RegionPlacementRecipe):
         from web_regions import check_answer as check_regions
         return check_regions(request, data["clues"], data["answer"])

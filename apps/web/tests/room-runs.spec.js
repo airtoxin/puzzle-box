@@ -1,4 +1,4 @@
-import {test, expect} from '@playwright/test';
+import {test, expect} from './manual-grids.js';
 
 test('white-run rule declares shared rooms and keeps its condition through generation and checking', async ({page}) => {
   const errors = []; page.on('pageerror', error => errors.push(error.message));

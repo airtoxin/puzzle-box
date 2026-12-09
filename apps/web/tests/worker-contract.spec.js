@@ -1,4 +1,4 @@
-import {test, expect} from '@playwright/test';
+import {test, expect} from './manual-grids.js';
 
 for (const [field, value] of [['unique', null], ['irreducible', false]]) {
 test(`a generated puzzle without ${field} proof stays unconfirmed`, async ({page}) => {

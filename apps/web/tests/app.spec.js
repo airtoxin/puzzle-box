@@ -1,4 +1,4 @@
-import {test, expect} from '@playwright/test';
+import {test, expect} from './manual-grids.js';
 
 test('new shading fragments share declared controls and generate without renderer changes', async ({page}) => {
   const errors = []; page.on('pageerror', error => errors.push(error.message));

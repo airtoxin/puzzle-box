@@ -1,4 +1,4 @@
-import {test, expect} from '@playwright/test';
+import {test, expect} from './manual-grids.js';
 
 for (const width of [320, 390, 430]) test(`10x10 fits and taps without scrolling at ${width}`, async ({browser}) => {
   const context = await browser.newContext({viewport:{width,height:844}, hasTouch:true});

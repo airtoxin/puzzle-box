@@ -1,4 +1,4 @@
-import {test, expect} from '@playwright/test';
+import {test, expect} from './manual-grids.js';
 
 for (const operation of ['generate', 'check']) for (const stage of ['headers', 'body']) {
   test(`stalled ${operation} ${stage} unlocks the UI without a verdict`, async ({page}) => {

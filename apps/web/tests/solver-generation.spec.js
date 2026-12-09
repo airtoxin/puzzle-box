@@ -1,4 +1,4 @@
-import {test, expect} from '@playwright/test';
+import {test, expect} from './manual-grids.js';
 
 test('5x5 solver generation, answer checking and download work on mobile', async ({page}, info) => {
   const errors = [];

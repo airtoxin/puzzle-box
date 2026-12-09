@@ -1,4 +1,4 @@
-import {test, expect} from '@playwright/test';
+import {test, expect} from './manual-grids.js';
 
 async function configure(page) {
   await page.goto('/');await expect(page.locator('#generate')).toBeEnabled();
@@ -36,9 +36,8 @@ test('one false clue composes with non-touching and connected white, without ext
   await page.locator('#mode-create').click(); await page.getByLabel('数字の周囲の黒マス数を固定',{exact:true}).check();
   await page.getByLabel('斜めの4マスも数える',{exact:true}).uncheck();
   await expect(page.locator('#rules textarea:visible')).toHaveCount(2);
-  await expect(page.locator('#generate')).toBeEnabled();
-  const conflict=page.waitForResponse('**/api/generate');await page.locator('#generate').click();
-  expect((await (await conflict).json()).status).toBe('unsatisfiable');expect(errors).toEqual([]);
+  await expect(page.locator('#status')).toContainText('同時に選ぶと必ず解なしになります');
+  await expect(page.locator('#generate')).toBeDisabled();expect(errors).toEqual([]);
 });
 
 test('a room without clues is unsatisfiable and malformed numeric input stays disabled',async({page})=>{

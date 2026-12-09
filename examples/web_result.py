@@ -11,7 +11,8 @@ from generate_slitherlink import read_record as read_loop_record, clue_record as
 from generate_yajilin import read_record as read_coupled_record, clue_record as coupled_clue_record
 from shading_recipe import rule_record
 from web_answers import read_clues
-from web_catalog import Request
+from web_catalog import Request, read_request
+from auto_shading import MAX_ATTEMPTS, AutoShadingRecipe, is_filling
 from web_loop import edges_for, full_clues as loop_full_clues
 from web_coupled import full_clues as coupled_full_clues
 
@@ -31,6 +32,15 @@ def _evidence_ok(status: str, evidence: Any, recipe: Any) -> bool:
         if status == 'ok':
             return set(evidence) == {'method', 'attempts', 'unique', 'irreducible'} and evidence['unique'] is True and evidence['irreducible'] is True
         return status == 'search_exhausted' and set(evidence) == {'method', 'attempts'}
+    if isinstance(recipe, AutoShadingRecipe):
+        # Candidates counts the answers whose clue sets were tried. A failed
+        # room plan is not counted, and proves nothing about other layouts.
+        count = evidence.get('candidates')
+        if evidence.get('method') != 'cp-sat' or type(count) is not int or not 0 <= count <= MAX_ATTEMPTS:
+            return False
+        if evidence.get('unique') is not None or evidence.get('irreducible') is not None: return False
+        if status == 'unsatisfiable': return count == 0 and 'rooms' not in recipe.auto_names()
+        return status in ('insufficient_hints', 'search_exhausted')
     if isinstance(recipe, ShadingRecipe):
         if evidence.get('method') != 'cp-sat': return False
         count = evidence.get('candidates')
@@ -154,11 +164,20 @@ def worker_response(response: Any, request: Request, data: Any, *, check: bool, 
             return response if status == 'ok' and type(response.get('correct')) is bool else unknown
         if status == 'unconfirmed': return response
         if status not in ('ok', 'unsatisfiable', 'insufficient_hints', 'search_exhausted'): return unknown
-        if not _evidence_ok(status, response.get('evidence'), request.recipe): return unknown
+        if status != 'ok' or not isinstance(request.recipe, AutoShadingRecipe):
+            if not _evidence_ok(status, response.get('evidence'), request.recipe): return unknown
         if status != 'ok':
             if any(key in response for key in ('record', 'clues', 'plan', 'request', 'cells', 'edges')):
                 return unknown
             return response
+        if isinstance(request.recipe, AutoShadingRecipe):
+            # The worker filled in the automatic grids. From here on the
+            # filled-in request is the puzzle's definition, checked as usual.
+            if not is_filling(data, response.get('request')): return unknown
+            data = response['request']
+            request = read_request(data)
+            if not isinstance(request.recipe, ShadingRecipe) or not _evidence_ok(status, response.get('evidence'), request.recipe):
+                return unknown
         if (not same_json(response.get('plan'), request.plan) or not same_json(response.get('request'), data)
                 or not _record_ok(response, request)):
             return unknown

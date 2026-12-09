@@ -9,6 +9,7 @@ from puzzle_defs import RegionPlacementRecipe, ShadingPuzzle, SlitherlinkRecipe,
 from generator.search import generate_bounded
 from generate_shading import clue_record, encode_record
 from web_catalog import read_request
+from auto_shading import AutoShadingRecipe, fill_request, generate_auto
 from web_limits import MAX_BODY
 
 
@@ -30,6 +31,8 @@ def generate_request(data: Any) -> dict[str, Any]:
     if isinstance(recipe, SlitherlinkRecipe):
         from web_loop import generate_loop
         return generate_loop(request, data)
+    if isinstance(recipe, AutoShadingRecipe):
+        return generate_automatic(recipe, request.seed, request.budget, data)
     result = generate_bounded(recipe, seed=request.seed, budget=request.budget,
                               answer_variables=_shading_answer_variables)
     evidence = {"method": "cp-sat", "candidates": result.candidates,
@@ -42,6 +45,25 @@ def generate_request(data: Any) -> dict[str, Any]:
     return {"status": "ok", "plan": request.plan, "record": record,
             "clues": [clue_record(clue) for clue in clues],
             "evidence": evidence, "request": data}
+
+
+def generate_automatic(recipe: AutoShadingRecipe, seed: int, budget: int, data: Any) -> dict[str, Any]:
+    """Make the automatic grids, then answer as for the request with them filled in."""
+    result = generate_auto(recipe, seed=seed, budget=budget)
+    evidence = {"method": "cp-sat", "candidates": result.attempts,
+                "unique": True if result.status == "ok" else None,
+                "irreducible": True if result.status == "ok" else None}
+    if result.status != "ok":
+        return {"status": result.status, "evidence": evidence}
+    assert result.recipe is not None and result.grids is not None and result.answer is not None
+    filled = fill_request(data, result.grids)
+    concrete = read_request(filled)
+    if concrete.recipe != result.recipe:
+        raise RuntimeError("The filled-in request does not describe the generated recipe")
+    clues = list(result.clues)
+    return {"status": "ok", "plan": concrete.plan, "request": filled,
+            "record": encode_record(result.recipe, clues, result.answer, seed=seed),
+            "clues": [clue_record(clue) for clue in clues], "evidence": evidence}
 
 
 if __name__ == "__main__":

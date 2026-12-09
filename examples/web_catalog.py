@@ -10,6 +10,9 @@ from puzzle_defs.puzzles.slitherlink_recipe import LoopClueKind
 from puzzle_defs.puzzles.yajilin_recipe import YajilinClueKind
 from puzzle_defs.run_clue_layout import RunClueGrid
 from puzzle_defs.ui import merge_requirements
+from puzzle_defs.room_layout import room_map
+from puzzle_defs.run_clue_layout import run_clue_grid
+from auto_shading import AUTO, GRID_KINDS, AutoRule, AutoShadingRecipe, grid_json
 from shading_recipe import (BUILT_IN_RULE_TYPES, MAX_RECIPE_RULES, shared_rooms, shared_numbers,
                             shared_sight_counts, shared_island_areas, shared_neighbor_counts, shared_component_counts, shared_endpoint_markers, shared_black_runs, shared_component_areas, shared_orthogonal_counts)
 
@@ -45,6 +48,67 @@ SHADING_PLAN_GRIDS = (
 )
 
 
+# Rules that are one constraint under two names, or that can never hold together.
+# "when" lists the parameter values for which the entry applies; the browser
+# reads the same table to explain the conflict before asking for a plan.
+def _conflict(first: str, second: str, message: str, when_first: dict[str, Any] | None = None,
+              when_second: dict[str, Any] | None = None) -> dict[str, Any]:
+    return {"rules": [{"id": first, "when": when_first or {}}, {"id": second, "when": when_second or {}}],
+            "message": message}
+
+
+_SAME = "は同じ制約です。どちらか一方だけを選んでください。"
+CONFLICTS = (
+    _conflict("adjacent-black-counts", "one-false-adjacent-count-per-room",
+              "「数字の周囲の黒マス数を固定」（上下左右の4マス）と「各部屋の隣接黒数にウソを1つだけ置く」は同じ数字を同じ数え方で読むため、同時に選ぶと必ず解なしになります。どちらか一方だけを選ぶか、斜めの4マスも数えてください。",
+              {"diagonal": False}),
+    # With eight neighbours the two rules can share typed-in numbers: true
+    # for eight, false for four. The generator does not make such numbers.
+    _conflict("adjacent-black-counts", "one-false-adjacent-count-per-room",
+              "「数字の周囲の黒マス数を固定」と「各部屋の隣接黒数にウソを1つだけ置く」を同時に使うときは、周囲の黒数を手入力してください。おまかせの数字はどちらか一方のルールにしか作れません。",
+              {"diagonal": True, "neighbor_counts": "auto"}, {"neighbor_counts": "auto"}),
+    _conflict("white-island-areas", "white-area-clues",
+              "「白い島の面積を数字に合わせる」は「数字がある白成分の面積を固定」を含みます。どちらか一方だけを選んでください。"),
+    *(_conflict("rectangular-components", "nonrectangular-components",
+                "同じ色に「長方形にする」と「長方形を禁止」を両方かけると、その色のマスを1つも置けなくなります。対象色を変えるか、一方を外してください。",
+                {"black": color}, {"black": color}) for color in (True, False)),
+    _conflict("non-touching", "color-component-size", "「黒マスを離す」と「同色の連結成分のサイズを固定（黒・1）」" + _SAME,
+              {"diagonal": False}, {"size": 1, "black": True}),
+    _conflict("non-touching", "color-degree-range", "「黒マスを離す」と「同色マスの隣接数を制限（黒・0〜0）」" + _SAME,
+              {"diagonal": False}, {"minimum": 0, "maximum": 0, "black": True}),
+    *(_conflict("color-component-size", "color-degree-range",
+                "「同色の連結成分のサイズを固定（1）」と「同色マスの隣接数を制限（0〜0）」" + _SAME,
+                {"size": 1, "black": color}, {"minimum": 0, "maximum": 0, "black": color}) for color in (True, False)),
+    _conflict("black-dominoes", "color-component-size", "「黒マスを2個ずつにする」と「同色の連結成分のサイズを固定（黒・2）」" + _SAME,
+              None, {"size": 2, "black": True}),
+    _conflict("no-three-consecutive", "run-length-limit", "「同色の3連続を禁止」と「同色の連続長に上限（2）」" + _SAME,
+              None, {"max_length": 2}),
+    _conflict("balanced-lines", "line-black-count",
+              "「各行・列の白黒を同数にする」は行・列の黒数を決めるため、「各行・列の黒数を固定」と重複するか矛盾します。どちらか一方だけを選んでください。"),
+)
+# Special cases shown as a preset of the general rule. Their identifiers stay
+# valid in requests and files.
+PRESETS = (
+    {"id": "black-dominoes", "of": "color-component-size", "parameters": {"size": 2, "black": True}},
+    {"id": "no-three-consecutive", "of": "run-length-limit", "parameters": {"max_length": 2}},
+)
+# Grid parameter -> the plan field that carries it to the renderer.
+PLAN_FIELDS = {"rooms": "rooms", "numbers": "numbers", "counts": "sight_counts", "areas": "island_areas",
+               "neighbor_counts": "neighbor_counts", "component_counts": "component_counts",
+               "markers": "endpoint_markers", "run_clues": "black_run_clues",
+               "component_areas": "component_areas", "orthogonal_counts": "orthogonal_counts"}
+
+
+def check_conflicts(rules: list[dict[str, Any]]) -> None:
+    chosen = {rule["id"]: rule["parameters"] for rule in rules}
+    for conflict in CONFLICTS:
+        if all(side["id"] in chosen and all(chosen[side["id"]].get(name) == value and
+                                            type(chosen[side["id"]].get(name)) is type(value)
+                                            for name, value in side["when"].items())
+               for side in conflict["rules"]):
+            raise ValueError(conflict["message"])
+
+
 def shading_plan_grids(recipe: ShadingRecipe, channels: set[str]) -> dict[str, Any]:
     """Export only declared fixed grids; reject missing or undeclared data."""
     result: dict[str, Any] = {}
@@ -66,7 +130,8 @@ def catalog() -> dict[str, Any]:
             "rules": [kind.ui.record() for kind in RULE_TYPES],
             "clues": [asdict(clue) for clue in CLUE_UI], "renderers": RENDERERS,
             "limits": {"max_cells": 100, "max_rules": MAX_RECIPE_RULES, "max_budget_seconds": 30},
-            "board": asdict(ShadingRecipe.ui), "profiles": profiles()}
+            "board": asdict(ShadingRecipe.ui), "profiles": profiles(),
+            "conflicts": list(CONFLICTS), "presets": list(PRESETS)}
 
 
 def profiles() -> list[dict[str, Any]]:
@@ -95,7 +160,7 @@ def _integer(value: Any, name: str, low: int, high: int) -> int:
 
 @dataclass(frozen=True)
 class Request:
-    recipe: ShadingRecipe | SlitherlinkRecipe | YajilinRecipe | RegionPlacementRecipe
+    recipe: ShadingRecipe | SlitherlinkRecipe | YajilinRecipe | RegionPlacementRecipe | AutoShadingRecipe
     seed: int
     budget: int
     plan: dict[str, Any]
@@ -129,6 +194,7 @@ def _read_shading(data: Any) -> Request:
         raise ValueError("rules must be an array of at most 8 distinct supported rules")
     rules, seen = [], set()
     requirements = [ShadingRecipe.ui]
+    automatic = False
     for item in raw:
         if type(item) is not dict or set(item) != {"id", "parameters"}:
             raise ValueError("Each rule requires exactly id and parameters")
@@ -139,10 +205,15 @@ def _read_shading(data: Any) -> Request:
         if type(params) is not dict or set(params) != {p.name for p in kind.ui.parameters}:
             raise ValueError(f"Invalid parameters for {identifier}")
         for parameter in kind.ui.parameters:
-            parameter.validate(params[parameter.name], area=rows*cols, rows=rows, cols=cols)
-        rules.append(kind(**params))
+            value = params[parameter.name]
+            if parameter.kind in GRID_KINDS and type(value) is str and value == AUTO:
+                automatic = True  # Made by the generator; see auto_shading.
+            else:
+                parameter.validate(value, area=rows*cols, rows=rows, cols=cols)
+        rules.append(AutoRule(kind, params))
         requirements.append(kind.ui.requirements)
         seen.add(identifier)
+    check_conflicts(raw)
     hints = data["clue_kinds"]
     supported_hints = {item.identifier: item for item in CLUE_UI}
     if (type(hints) is not list or len(hints) > 3 or any(type(h) is not str or h not in supported_hints for h in hints)
@@ -152,11 +223,36 @@ def _read_shading(data: Any) -> Request:
     merged = merge_requirements(requirements, supported=RENDERERS)
     if rows * cols > merged.max_cells:
         raise ValueError(f"The combined UI supports at most {merged.max_cells} cells")
-    recipe = ShadingRecipe(rows, cols, tuple(rules), tuple(cast(ClueKind, h) for h in hints))
     plan = {"format": "puzzle-box/web-plan-v1", "rows": rows, "cols": cols,
             "requirements": asdict(merged), "rules": raw, "clue_kinds": hints}
+    kinds: tuple[ClueKind, ...] = tuple(cast(ClueKind, h) for h in hints)
+    if automatic:
+        template = AutoShadingRecipe(rows, cols, tuple(rules), kinds)
+        for rule in rules:
+            if not rule.auto_names():
+                rule.build({})  # Validate typed-in rules now, as the plain path does.
+        plan.update(_typed_grids(template))
+        return Request(template, seed, budget, plan)
+    recipe = ShadingRecipe(rows, cols, tuple(rule.build({}) for rule in rules), kinds)
     plan.update(shading_plan_grids(recipe, {channel.name for channel in merged.channels}))
     return Request(recipe, seed, budget, plan)
+
+
+def _typed_grids(template: AutoShadingRecipe) -> dict[str, Any]:
+    """Typed-in grids of a partly automatic request, for the preview."""
+    result: dict[str, Any] = {}
+    for rule in template.rules:
+        for name, value in rule.parameters.items():
+            if name not in PLAN_FIELDS or name in rule.auto_names():
+                continue
+            if name == "rooms":
+                value = grid_json(room_map(value, rows=template.rows, cols=template.cols))
+            elif name == "run_clues":
+                value = grid_json(run_clue_grid(value, rows=template.rows, cols=template.cols))
+            field = PLAN_FIELDS[name]
+            if result.setdefault(field, value) != value:
+                raise ValueError(f"Rules must share the same {name}")
+    return result
 
 
 def _read_loop(data: Any) -> Request:

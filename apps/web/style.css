@@ -614,3 +614,10 @@ body:not(.has-puzzle) #to-play {display:none;}
 #wanko-status {margin:6px 0 0; text-align:center;}
 #wanko-status:empty,#wanko-begin-status:empty {display:none;}
 #wanko-begin-status {margin:10px 0 0;}
+/* Grids made by the generator: the text box stays available for typing one in. */
+.auto-grid {display:flex; gap:.5rem; align-items:flex-start; font-size:.85rem; font-weight:600; margin-bottom:.5rem;}
+.auto-grid input {flex:none; margin-top:.2rem;}
+.shared-parameters.auto-on textarea, .shared-parameters.auto-on .parameter, .shared-parameters.auto-on p {opacity:.55;}
+/* A special case of a general rule, offered inside that rule's card. */
+.rule-card .rule-card.preset-card {margin:.5rem 0 0 1rem; padding:.5rem 0 0; border:0; border-top:1px dashed #b9c8bf;}
+.preset-note {font-size:.78rem;}

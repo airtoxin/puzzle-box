@@ -1,4 +1,4 @@
-import {test, expect} from '@playwright/test';
+import {test, expect} from './manual-grids.js';
 
 test('room half-turn symmetry selects a unique answer and detects odd-count conflicts', async ({page}) => {
   const errors=[]; page.on('pageerror', e => errors.push(e.message));

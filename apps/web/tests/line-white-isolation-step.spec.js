@@ -1,4 +1,4 @@
-import {test,expect} from '@playwright/test';
+import {test,expect} from './manual-grids.js';
 import {readFileSync} from 'node:fs';
 import {nextShadingStep} from '../next-shading-step.js';
 

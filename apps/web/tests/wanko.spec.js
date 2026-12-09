@@ -1,4 +1,4 @@
-import {test, expect} from '@playwright/test';
+import {test, expect} from './manual-grids.js';
 import {readFileSync} from 'node:fs';
 import {WankoDeck, BANK_FORMAT} from '../wanko.js';
 

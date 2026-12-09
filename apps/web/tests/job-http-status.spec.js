@@ -1,4 +1,4 @@
-import {test, expect} from '@playwright/test';
+import {test, expect} from './manual-grids.js';
 
 test('generation HTTP errors cannot assert success or impossibility, but 409 busy is shown', async ({page}) => {
   await page.goto('/');

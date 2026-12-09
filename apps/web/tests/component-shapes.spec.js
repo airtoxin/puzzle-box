@@ -1,4 +1,4 @@
-import {test, expect} from '@playwright/test';
+import {test, expect} from './manual-grids.js';
 
 test('component shape fragments reuse Boolean controls, generate and check a real answer', async ({page}) => {
   const errors = []; page.on('pageerror', error => errors.push(error.message));
@@ -23,11 +23,9 @@ test('component shape fragments reuse Boolean controls, generate and check a rea
   }
   const checked = page.waitForResponse('**/api/check'); await page.locator('#check').click();
   expect(await (await checked).json()).toEqual({status:'ok',correct:true});
-  // Both requirements on black force black to be absent, contradicting count=2.
+  // Both requirements on one color leave no cell of that color; the page says so.
   await page.locator('#mode-create').click(); await nonrectangular.getByLabel(colorLabel, {exact:true}).check();
-  await expect(page.locator('#generate')).toBeEnabled();
-  const conflict = page.waitForResponse('**/api/generate'); await page.locator('#generate').click();
-  expect((await (await conflict).json()).status).toBe('unsatisfiable');
-  await expect(page.locator('#actions')).toBeHidden();
+  await expect(page.locator('#status')).toContainText('その色のマスを1つも置けなくなります');
+  await expect(page.locator('#generate')).toBeDisabled();
   expect(errors).toEqual([]);
 });

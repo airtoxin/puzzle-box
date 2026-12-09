@@ -116,6 +116,7 @@ def test_canonical_immutable_exact_codecs_and_shared_input_contracts():
     with pytest.raises(ValueError,match="same partition"): codec.recipe_record(recipe)
     recipe = ShadingRecipe(2,3,(rule,AdjacentBlackCounts(((None,)*3,)*2,False)))
     with pytest.raises(ValueError,match="same neighbor counts"): codec.recipe_record(recipe)
+    recipe = ShadingRecipe(2,3,(rule,AdjacentBlackCounts(((None,)*3,)*2,True)))
     with pytest.raises(ValueError,match="same neighbor counts"): api.read_request(request(recipe))
 
 
@@ -165,9 +166,11 @@ def test_three_rule_example_generates_uniquely_without_extra_hints_and_checks():
     assert plan["rooms"] == [[0,0,0],[0,0,0]] and plan["neighbor_counts"] == [[1,None,None],[2,None,None]]
     assert {c["kind"] for c in plan["requirements"]["channels"]} == {"binary-cells","cell-regions","cell-neighbor-counts","cell-givens"}
     truth = AdjacentBlackCounts(recipe.rules[0].neighbor_counts,False)
-    # A known, renderable composition can be logically inconsistent.
+    # The same numbers cannot be all true and one false with one way of counting:
+    # the recipe has no answer, and the Web catalog refuses the pair by name.
     incompatible = replace(recipe,rules=(*recipe.rules,truth))
-    assert worker.generate_request(request(incompatible))["status"] == "unsatisfiable"
+    assert all_answers(incompatible) == set()
+    with pytest.raises(ValueError, match="必ず解なし"): worker.generate_request(request(incompatible))
     for family in ["slitherlink","coupled"]:
         with pytest.raises(ValueError): api.read_request({**request(recipe),"family":family})
 

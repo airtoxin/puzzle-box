@@ -1,4 +1,4 @@
-import {test, expect} from '@playwright/test';
+import {test, expect} from './manual-grids.js';
 
 async function configure(page,length=3) {
   await page.goto('/');await expect(page.locator('#generate')).toBeEnabled();

@@ -1,4 +1,4 @@
-import {test, expect} from '@playwright/test';
+import {test, expect} from './manual-grids.js';
 import {nextShadingStep} from '../next-shading-step.js';
 
 // Independent union-find oracle for the completed white set.

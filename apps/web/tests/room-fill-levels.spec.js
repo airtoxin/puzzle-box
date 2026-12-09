@@ -1,4 +1,4 @@
-import {test, expect} from '@playwright/test';
+import {test, expect} from './manual-grids.js';
 
 test('Aquarium levels reuse shared rooms and row/column hints and check a real answer',async({page})=>{
   const errors=[];page.on('pageerror',e=>errors.push(e.message));

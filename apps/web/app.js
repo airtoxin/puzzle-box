@@ -169,8 +169,37 @@ function readRequest() {
     seed: Number($('seed').value), budget_seconds: Number($('budget').value),
     rules: [...selected].filter(([, s]) => s.toggle.checked).map(([id, s]) => ({id,
       parameters: Object.fromEntries([...s.parameters].map(([name, field]) =>
-        [name, gridKinds.includes(field.dataset.kind) ? readGrid(field) : field.type === 'checkbox' ? field.checked : Number(field.value)]))})),
+        [name, gridKinds.includes(field.dataset.kind) ? (isAuto(field) ? 'auto' : readGrid(field)) : field.type === 'checkbox' ? field.checked : Number(field.value)]))})),
     clue_kinds: [...hints].filter(([, toggle]) => toggle.checked).map(([id]) => id)};
+}
+// A grid left on "おまかせ" is made by the generator: rooms together with the
+// answer, numbers read off the answer and thinned to the ones that are needed.
+// Grids start as おまかせ. Specs for hand-typed grids set
+// puzzleBoxManualGrids before the page loads (tests/manual-grids.js).
+const autoToggles = new WeakMap();
+function isAuto(field) {return Boolean(autoToggles.get(field)?.checked);}
+function setAuto(field, on) {
+  const toggle = autoToggles.get(field);
+  if (!toggle) return;
+  toggle.checked = on; field.closest('.shared-parameters').classList.toggle('auto-on', on);
+}
+// The generated grids replace "auto" in the request that defines the puzzle.
+function isFilledRequest(request, filled) {
+  if (!filled || !Array.isArray(filled.rules) || filled.rules.length !== request.rules.length) return false;
+  const rest = value => ({...value, rules: undefined});
+  return sameJson(rest(request), rest(filled)) && request.rules.every((rule, i) => {
+    const other = filled.rules[i];
+    return other && other.id === rule.id && other.parameters && sameJson(Object.keys(rule.parameters), Object.keys(other.parameters))
+      && Object.entries(rule.parameters).every(([name, value]) =>
+        value === 'auto' ? Array.isArray(other.parameters[name]) : sameJson(value, other.parameters[name]));
+  });
+}
+// Rules the catalog lists as one constraint under two names, or as never
+// holding together, for the values currently chosen.
+function findConflict(request) {
+  const chosen = new Map(request.rules.map(rule => [rule.id, rule.parameters]));
+  return (catalog.conflicts || []).find(conflict => conflict.rules.every(side =>
+    chosen.has(side.id) && Object.entries(side.when).every(([name, value]) => chosen.get(side.id)[name] === value)));
 }
 function readGrid(field) {
   const rows = field.value.trim().split(/\r?\n/).map(row => row.trim().split(/\s+/));
@@ -277,7 +306,10 @@ function syncParameters() {
     for (const spec of rule.parameters) {
       const field = state.parameters.get(spec.name);
       field.disabled = ![...selected.values()].some(s => s.toggle.checked && [...s.parameters.values()].includes(field));
-      if (gridKinds.includes(spec.kind)) field.closest('.shared-parameters').hidden = field.disabled;
+      if (gridKinds.includes(spec.kind)) {
+        field.closest('.shared-parameters').hidden = field.disabled;
+        autoToggles.get(field).disabled = field.disabled;
+      }
       if (spec.kind === 'integer') field.max = spec.maximum === 'area' ? area : spec.maximum === 'edges' ? edges : spec.maximum;
     }
   }
@@ -301,7 +333,9 @@ async function refresh() {
     $('status').textContent = '入力値を確認してください。'; $('board').replaceChildren(); return;
   }
   try {
-    const request = readRequest(), result = await post('/api/plan', request);
+    const request = readRequest(), conflict = findConflict(request);
+    if (conflict) {$('status').textContent = conflict.message; $('board').replaceChildren(); return;}
+    const result = await post('/api/plan', request);
     if (current !== revision) return;
     if (result.status !== 'ok') {
       $('status').textContent = `設定を組み合わせられません。${result.message || ''}`;
@@ -369,7 +403,7 @@ function renderBoard(reveal = false) {
       if (r === plan.rows - 1) td.classList.add('frame-bottom');
       if (c === 0) td.classList.add('frame-left');
       if (c === plan.cols - 1) td.classList.add('frame-right');
-      if (channels.has('rooms')) {
+      if (channels.has('rooms') && plan.rooms) {
         const room = plan.rooms[r][c]; td.dataset.room = room;
         for (const [side, dr, dc] of [['top', -1, 0], ['bottom', 1, 0], ['left', 0, -1], ['right', 0, 1]])
           if (plan.rooms[r+dr]?.[c+dc] !== room) td.classList.add(`room-${side}`);
@@ -449,7 +483,9 @@ function updateRuleView() {
       const match = !query || card.dataset.search.includes(query);
       if (match) matches++;
       if (state.toggle.checked) {chosen++; groupChosen++;}
-      card.hidden = !match && !state.toggle.checked;
+      // A preset sits inside the card of its general rule and shows with it.
+      const nested = [...card.querySelectorAll('.rule-card')].some(inner => selected.get(inner.dataset.ruleId).toggle.checked);
+      card.hidden = !card.classList.contains('preset-card') && !match && !state.toggle.checked && !nested;
       if (!card.hidden) visible++;
     }
     group.hidden = visible === 0;
@@ -462,6 +498,7 @@ function updateRuleView() {
 function buildControls() {
   selected.clear(); hints.clear(); $('rules').replaceChildren(); $('hints').replaceChildren();
   const sharedGrids = new Map(), groups = new Map();
+  const presets = new Map(profile.id === 'shading' ? (catalog.presets || []).map(preset => [preset.id, preset]) : []);
   for (const rule of profile.rules) {
     const groupName = ruleGroup(rule);
     if (!groups.has(groupName)) {
@@ -493,7 +530,16 @@ function buildControls() {
       else {field.value = spec.default; field.min = spec.minimum; field.step = '1'; field.required = true;}
       const wrapper = node('label', spec.label, 'parameter'); wrapper.append(field); parameters.set(spec.name, field);
       if (grid) {
-        const common = node('div', undefined, 'shared-parameters'); common.append(wrapper,
+        const common = node('div', undefined, 'shared-parameters');
+        const auto = document.createElement('input'); auto.type = 'checkbox'; auto.checked = true;
+        const autoLabel = node('label', undefined, 'auto-grid');
+        autoLabel.append(auto, document.createTextNode(spec.kind === 'region-map'
+          ? `${spec.label.replace(/（.*$/, '')}をおまかせにする（生成のたびに、答えと一緒に部屋割りを作ります。下の欄に入力すると手入力に切り替わります）`
+          : `${spec.label.replace(/（.*$/, '')}をおまかせにする（答えから作り、唯一解に必要な分だけ残します。下の欄に入力すると手入力に切り替わります）`));
+        autoToggles.set(field, auto); auto.addEventListener('input', () => setAuto(field, auto.checked));
+        // Typing a grid by hand takes over from the generator.
+        field.addEventListener('input', () => setAuto(field, false));
+        common.append(autoLabel, wrapper,
           node('p', spec.kind === 'region-map'
             ? '部屋を使うルールで共有します。盤面と同じ行・列数で、0以上の整数を空白区切りで入力します。各部屋は上下左右でつながる必要があります。'
             : spec.kind === 'run-clue-grid' ? 'セルを空白で区切り、. はヒントなし、0は黒なし、1,2は別々の黒い連続区間です。順序は問いません。'
@@ -501,16 +547,31 @@ function buildControls() {
             : spec.name === 'orthogonal_counts' ? '数字を空白区切りで入力します。0も数字ヒントで、数字なしは . です。この数字だけではセルの色を固定しません。他のルールや固定ヒントで色が決まることはあります。'
             : spec.kind === 'clue-grid' ? '数字を空白区切りで入力します。0も数字ヒントで、数字なしは . です。数字マスは白として固定します。'
             : '盤面と同じ行・列数で、0〜99の整数を空白区切りで入力します。数字は問題に固定されます。0の意味は各ルールの説明を確認してください。'));
-        $('rules').prepend(common);
+        $('rules').prepend(common); setAuto(field, !globalThis.puzzleBoxManualGrids);
       } else fields.append(wrapper);
     }
     card.append(fields); groups.get(groupName).append(card); selected.set(rule.identifier, {toggle, parameters});
+    // A special case of a general rule is offered on that rule's card. Its own
+    // card only appears for a link or file that already selects it.
+    if (presets.has(rule.identifier)) card.classList.add('preset-card');
     toggle.addEventListener('input', () => {
       const query = $('rule-search').value.trim().toLocaleLowerCase();
       if (document.activeElement === toggle && !toggle.checked && query && !card.dataset.search.includes(query))
         $('rule-search').focus();
       updateRuleView();
     });
+  }
+  for (const [id, preset] of presets) {
+    const card = $('rules').querySelector(`.rule-card[data-rule-id="${id}"]`);
+    const general = $('rules').querySelector(`.rule-card[data-rule-id="${preset.of}"]`);
+    const rule = profile.rules.find(item => item.identifier === preset.of);
+    if (!card || !general || !rule) continue;
+    const values = rule.parameters.filter(spec => Object.hasOwn(preset.parameters, spec.name)).map(spec => {
+      const value = preset.parameters[spec.name];
+      return `${spec.label}：${spec.kind === 'boolean' ? (value ? 'はい' : 'いいえ') : value}`;
+    });
+    card.append(node('p', `「${rule.label}」（${values.join('、')}）と同じ制約のプリセットです。`, 'preset-note'));
+    general.dataset.search += ` ${card.dataset.search}`; general.append(card);
   }
   updateRuleView();
   for (const hint of profile.clues) {
@@ -747,7 +808,10 @@ form.addEventListener('submit', async event => {
       if (result.evidence?.unique !== true || result.evidence?.irreducible !== true) {
         $('status').textContent = messages.unconfirmed; return;
       }
-      installPuzzle(request, result);
+      const generatedGrids = request.rules.some(rule => Object.values(rule.parameters).includes('auto'));
+      if (generatedGrids && !isFilledRequest(request, result.request)) {$('status').textContent = messages.unconfirmed; return;}
+      installPuzzle(generatedGrids ? result.request : request, result);
+      renderPlanDescription();
       $('status').textContent = result.evidence.method === 'region-search'
         ? `生成しました。ヒントは色分けした領域だけです。\n領域を${result.evidence.attempts}回作り直し、ほかの置き方がないことを探索とソルバーの両方で確認しました。`
         : `生成しました。唯一解・ヒント既約性を検証済み。\n${result.clues.length}個のヒント / ` + (result.evidence.method === 'cp-sat'
@@ -895,11 +959,14 @@ function applySharedSettings(request) {
     for (const [name, field] of state.parameters) {
       if (!Object.hasOwn(rule.parameters, name)) throw new Error('missing parameter');
       const value = rule.parameters[name];
-      if (gridKinds.includes(field.dataset.kind)) {
+      if (gridKinds.includes(field.dataset.kind) && value === 'auto') {
+        if (shared.has(field) && shared.get(field) !== value) throw new Error('invalid shared grid');
+        shared.set(field, value); setAuto(field, true);
+      } else if (gridKinds.includes(field.dataset.kind)) {
         if (!Array.isArray(value) || value.length > 100 || value.some(row => !Array.isArray(row) || row.length > 100 || row.some(n => !(n === null || Number.isSafeInteger(n) || (Array.isArray(n) && n.length <= 8 && n.every(Number.isSafeInteger)))))) throw new Error('invalid grid');
         const text = value.map(row => row.map(n => n === null ? '.' : Array.isArray(n) ? n.join(',') : n).join(' ')).join('\n');
         if (text.length > 512 || (shared.has(field) && shared.get(field) !== text)) throw new Error('invalid shared grid');
-        shared.set(field, text); field.value = text;
+        shared.set(field, text); setAuto(field, false); field.value = text;
       } else if (field.type === 'checkbox') {
         if (typeof value !== 'boolean') throw new Error('invalid boolean'); field.checked = value;
       } else {

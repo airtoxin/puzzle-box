@@ -1,4 +1,4 @@
-import {test, expect} from '@playwright/test';
+import {test, expect} from './manual-grids.js';
 import {nextShadingStep} from '../next-shading-step.js';
 
 test('every proposed deduction follows from the cited supported constraints on all partial 2x3 boards', () => {
