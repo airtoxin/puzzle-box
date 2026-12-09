@@ -5,5 +5,7 @@ ASSET_TYPES = {
     "app.js": "text/javascript",
     "plan-contract.js": "text/javascript",
     "next-shading-step.js": "text/javascript",
+    "wanko.js": "text/javascript",
+    "wanko-bank.json": "application/json",
     "style.css": "text/css",
 }

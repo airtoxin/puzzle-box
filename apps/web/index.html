@@ -41,11 +41,19 @@
         </fieldset>
       </form>
       <section class="panel result" aria-labelledby="preview-title">
+        <div id="wanko-bar" class="play-only" hidden><p id="wanko-tally" aria-live="polite"></p>
+          <div class="actions"><button type="button" class="primary" id="wanko-next">おかわり</button>
+            <button type="button" id="wanko-same">同じルールでもう一杯</button></div>
+          <p id="wanko-status" class="note" role="status" aria-live="polite"></p></div>
         <div class="result-heading"><h2 id="preview-title">盤面プレビュー</h2><span id="shape" class="badge"></span></div>
         <p id="plan-note" class="note create-only">ルールの宣言を読み込み中…</p>
         <button type="button" id="board-size" aria-pressed="false">原寸で表示</button>
         <div id="board" class="board" role="region" tabindex="0" aria-label="パズル盤面"></div>
-        <div id="play-empty" class="play-only"><p>まだ問題がありません。「つくる」でルールを選んで生成すると、ここで遊べます。</p>
+        <div id="play-empty" class="play-only">
+          <div class="wanko-start"><h3>わんこそば</h3><p>検証済みの小さな問題を、待ち時間なしで次々に出します。「おかわり」で別のルールの問題、「同じルールでもう一杯」で同じルール・同じ大きさの別の問題になります。</p>
+            <button type="button" class="primary" id="wanko-begin" disabled>わんこそばを始める</button>
+            <p id="wanko-begin-status" class="note" role="status" aria-live="polite"></p></div>
+          <p>自分でルールを選ぶなら「つくる」で生成すると、ここで遊べます。</p>
           <button type="button" id="go-create">問題をつくる →</button></div>
         <div id="actions" class="play-only" hidden><p class="note" id="entry-note"></p><p class="note" id="entry-help"></p><p class="note" id="piece-status" role="status" hidden></p>
           <div class="actions" id="answer-buttons"><button type="button" id="undo" disabled>一手戻す</button><button type="button" id="redo" disabled>やり直す</button><button type="button" id="check">解答を確認</button><button type="button" id="reveal">答えを表示</button></div>

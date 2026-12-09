@@ -600,3 +600,17 @@ body:not(.has-puzzle) #to-play {display:none;}
 .region-board .region-cell:enabled {touch-action:manipulation;}
 .fit-board.region-board .region-cell:enabled {touch-action:none;}
 #piece-status {margin:6px 0 0; text-align:center; font-weight:650;}
+
+/* Wanko-soba mode: one small verified puzzle after another. */
+.wanko-start {max-width:420px; margin:0 auto 32px; padding:20px; border:1px solid #c9d6c6; border-radius:12px; background:#fbfcf8;}
+.wanko-start h3 {margin:0 0 4px; font-size:1.05rem;}
+.wanko-start p {margin:0 0 14px; font-size:.85rem;}
+#wanko-bar {margin:-4px 0 14px; padding:0 0 12px; border-bottom:1px solid #dce4d8;}
+#wanko-tally {margin:0 0 8px; font-size:.85rem; text-align:center;}
+#wanko-tally .wanko-rules {display:block; color:#60736b; font-size:.78rem;}
+#wanko-bar .actions {justify-content:center; flex-wrap:nowrap;}
+#wanko-bar .actions button {flex:1 1 0; max-width:240px; min-height:44px; font-size:.85rem; padding:8px 10px;}
+#wanko-next.ready {box-shadow:0 0 0 3px #f2c66d;}
+#wanko-status {margin:6px 0 0; text-align:center;}
+#wanko-status:empty,#wanko-begin-status:empty {display:none;}
+#wanko-begin-status {margin:10px 0 0;}
