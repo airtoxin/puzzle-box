@@ -4,7 +4,7 @@ import json
 import sys
 from typing import Any
 from puzzle import Cell, Var
-from puzzle_defs import ShadingPuzzle, SlitherlinkRecipe, YajilinRecipe
+from puzzle_defs import RegionPlacementRecipe, ShadingPuzzle, SlitherlinkRecipe, YajilinRecipe
 
 from generator.search import generate_bounded
 from generate_shading import clue_record, encode_record
@@ -24,6 +24,9 @@ def generate_request(data: Any) -> dict[str, Any]:
     if isinstance(recipe, YajilinRecipe):
         from web_coupled import generate_coupled
         return generate_coupled(request, data)
+    if isinstance(recipe, RegionPlacementRecipe):
+        from web_regions import generate_regions
+        return generate_regions(request, data)
     if isinstance(recipe, SlitherlinkRecipe):
         from web_loop import generate_loop
         return generate_loop(request, data)

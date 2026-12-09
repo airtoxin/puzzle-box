@@ -36,6 +36,7 @@ from puzzle_defs.puzzles.shading import (
 from puzzle_defs.puzzles.shading_fragments import (
     BalancedLines, BlackDominoes, ConnectedBlack, DistinctLines, NoBlack2x2, NoThreeConsecutive, RunLengthLimit,
 )
+from puzzle_defs.puzzles.region_placement import RegionLayoutClue, RegionPlacementRecipe
 from puzzle_defs.puzzles.room_fragments import RoomBlackCount, RoomConnectedBlack, LineBlackCount, NoWhiteAcrossThreeRooms, RoomRotationalSymmetry
 from puzzle_defs.puzzles.component_shapes import RectangularComponents, NonRectangularComponents
 from puzzle_defs.puzzles.number_fragments import DistinctWhiteNumbers
@@ -133,6 +134,8 @@ __all__ = [
     "TilingPuzzle",
     "YajilinPuzzle",
     "YajilinRecipe",
+    "RegionLayoutClue",
+    "RegionPlacementRecipe",
     "YajilinAnswer",
     "ArrowSite",
     "ArrowCountClue",

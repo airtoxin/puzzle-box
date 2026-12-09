@@ -3,7 +3,7 @@
 from dataclasses import asdict, dataclass
 from typing import Any, cast
 
-from puzzle_defs import (ShadingRecipe,
+from puzzle_defs import (ShadingRecipe, RegionPlacementRecipe,
                          SlitherlinkRecipe, CellEdgeCountClue, EdgeStateClue, YajilinRecipe)
 from puzzle_defs.puzzles.shading import CLUE_UI, ClueKind
 from puzzle_defs.puzzles.slitherlink_recipe import LoopClueKind
@@ -24,6 +24,7 @@ RENDERERS = {"answer": "binary-cells", "givens": "cell-givens",
              "component-areas":"cell-component-areas", "orthogonal-counts":"cell-orthogonal-counts"}
 LOOP_RENDERERS = {"answer": "binary-edges", "cell-counts": "cell-edge-counts", "edge-givens": "edge-givens"}
 LOOP_CLUES = (CellEdgeCountClue.ui, EdgeStateClue.ui)
+REGION_RENDERERS = {"answer": "binary-cells", "regions": "cell-regions"}
 COUPLED_RENDERERS = {"answer-cells": "binary-cells", "answer-edges": "binary-edges",
                      "givens": "cell-givens", "edge-givens": "edge-givens"}
 
@@ -80,6 +81,9 @@ def profiles() -> list[dict[str, Any]]:
         {"id": "coupled", "label": "黒白とセル中心ループ", "rules": [r.record() for r in YajilinRecipe.rule_ui],
          "clues": [asdict(c) for c in YajilinRecipe.clue_ui], "board": asdict(YajilinRecipe.ui),
          "defaults": {"rows": 3, "cols": 3, "rules": [r.identifier for r in YajilinRecipe.rule_ui]}},
+        {"id": "regions", "label": "色分け領域に1個ずつ置く", "rules": [r.record() for r in RegionPlacementRecipe.rule_ui],
+         "clues": [asdict(c) for c in RegionPlacementRecipe.clue_ui], "board": asdict(RegionPlacementRecipe.ui),
+         "defaults": {"rows": 8, "cols": 8, "rules": [r.identifier for r in RegionPlacementRecipe.rule_ui]}},
     ]
 
 
@@ -91,7 +95,7 @@ def _integer(value: Any, name: str, low: int, high: int) -> int:
 
 @dataclass(frozen=True)
 class Request:
-    recipe: ShadingRecipe | SlitherlinkRecipe | YajilinRecipe
+    recipe: ShadingRecipe | SlitherlinkRecipe | YajilinRecipe | RegionPlacementRecipe
     seed: int
     budget: int
     plan: dict[str, Any]
@@ -99,12 +103,13 @@ class Request:
 
 def read_request(data: Any) -> Request:
     if type(data) is dict and data.get("format") == PROFILE_FORMAT:
-        if data.get("family") not in ("shading", "slitherlink", "coupled"):
+        if data.get("family") not in ("shading", "slitherlink", "coupled", "regions"):
             raise ValueError("Unsupported puzzle family; mixed families are not supported")
         legacy = {k: v for k, v in data.items() if k != "family"}
         legacy["format"] = FORMAT
         if data["family"] == "shading": request = _read_shading(legacy)
         elif data["family"] == "slitherlink": request = _read_loop(legacy)
+        elif data["family"] == "regions": request = _read_regions(legacy)
         else: request = _read_coupled(legacy)
         return Request(request.recipe, request.seed, request.budget,
                        {**request.plan, "format": "puzzle-box/web-plan-v2", "family": data["family"]})
@@ -226,3 +231,35 @@ def _read_coupled(data: Any) -> Request:
     recipe = YajilinRecipe(rows, cols, clue_kinds=tuple(cast(YajilinClueKind, h) for h in hints))
     return Request(recipe, seed, budget, {"rows": rows, "cols": cols, "requirements": asdict(merged),
                                         "rules": raw, "clue_kinds": hints})
+
+
+def _read_regions(data: Any) -> Request:
+    fields = {"format", "rows", "cols", "rules", "clue_kinds", "seed", "budget_seconds"}
+    if type(data) is not dict or set(data) != fields or data["format"] != FORMAT:
+        raise ValueError("Unsupported request format or missing/unknown fields")
+    rows, cols = _integer(data["rows"], "rows", 4, 9), _integer(data["cols"], "cols", 4, 9)
+    if rows != cols:
+        raise ValueError("The region placement board must be square")
+    seed, budget = _integer(data["seed"], "seed", 0, 2**31-1), _integer(data["budget_seconds"], "budget_seconds", 1, 30)
+    declarations = {r.identifier: r for r in RegionPlacementRecipe.rule_ui}
+    raw, seen = data["rules"], set()
+    requirements = [RegionPlacementRecipe.ui]
+    if type(raw) is not list or len(raw) != len(declarations):
+        raise ValueError("This placement profile requires all of its declared rules")
+    for item in raw:
+        if type(item) is not dict or set(item) != {"id", "parameters"}:
+            raise ValueError("Each rule requires exactly id and parameters")
+        identifier, params = item["id"], item["parameters"]
+        if type(identifier) is not str or identifier not in declarations or identifier in seen:
+            raise ValueError("Unknown or duplicate placement rule")
+        if type(params) is not dict or params:
+            raise ValueError("Placement rules have no configurable parameters")
+        seen.add(identifier); requirements.append(declarations[identifier].requirements)
+    hints, hint_ui = data["clue_kinds"], {c.identifier: c for c in RegionPlacementRecipe.clue_ui}
+    if type(hints) is not list or hints != ["regions"]:
+        raise ValueError("The region layout is the only, required hint")
+    requirements.extend(hint_ui[h].requirements for h in hints)
+    merged = merge_requirements(requirements, supported=REGION_RENDERERS)
+    recipe = RegionPlacementRecipe(rows, cols)
+    return Request(recipe, seed, budget, {"rows": rows, "cols": cols, "requirements": asdict(merged),
+                                         "rules": raw, "clue_kinds": hints})

@@ -54,6 +54,7 @@ function boardTarget(element) {
 $('board').addEventListener('pointerdown', event => {
   const target = boardTarget(event.target);
   if (!target || !event.isPrimary || (event.button !== 0 && event.button !== 2)) return;
+  if (isRegions()) {regionPointerDown(event, target); return;}
   const index = Number(target.dataset.target);
   editAnswer(index, painters.get(index), event.button === 2);
   pressed = {button: target, time: performance.now()};
@@ -70,7 +71,7 @@ $('board').addEventListener('pointermove', event => {
   const index = Number(target.dataset.target);
   if (stroke.seen.has(index)) return;
   stroke.seen.add(index);
-  if (input[index] === stroke.value) return;
+  if (input[index] === stroke.value || (stroke.keepPieces && input[index] === 1)) return;
   stroke.changes.push({index, before: input[index], after: stroke.value});
   input[index] = stroke.value; painters.get(index)(stroke.value);
 });
@@ -251,6 +252,9 @@ function renderGeneratedRules(request, clues) {
       'cell-count': 'マスの数字は、そのマスを囲む4辺のうち線を引く辺の数です。',
       edge: '固定された辺は、表示された線あり・線なしのままです。',
     },
+    regions: {
+      regions: '同じ色で太線に囲まれたマスが1つの領域です。各領域・各行・各列にコマを1個ずつ置き、コマ同士は斜めも含めて隣り合いません。',
+    },
     coupled: {
       black: '固定されたマスは、表示された黒または白のままです。',
       edge: '固定された辺は、表示された線あり・線なしのままです。',
@@ -322,6 +326,7 @@ function renderBoard(reveal = false) {
   $('preview-title').textContent = reveal ? '解答' : artifact ? '生成した問題' : '盤面プレビュー';
   const channels = new Set(plan.requirements.channels.map(c => c.name));
   if (isCoupled()) {renderCoupled(reveal); return;}
+  if (isRegions()) {renderRegions(reveal); return;}
   if (plan.requirements.channels.find(c => c.name === 'answer')?.kind === 'binary-edges') {
     renderLoop(reveal, channels); return;
   }
@@ -512,6 +517,96 @@ function buildControls() {
   }
 }
 function isCoupled() {return plan?.requirements.topology === 'rectangular-cell-centers';}
+// One piece per colored region, row and column. The generated layout is the
+// only clue. A tap marks or clears an excluded cell (drag to mark several); a
+// double tap or right click places or removes a piece.
+function isRegions() {return plan?.family === 'regions';}
+function regionRooms() {return artifact?.clues.find(clue => clue.type === 'regions')?.rooms;}
+const regionCycle = value => value === -1 ? 0 : value === 0 ? 1 : -1;
+let lastTap;
+function regionPointerDown(event, target) {
+  const index = Number(target.dataset.target), now = performance.now();
+  pressed = {button: target, time: now}; stroke = undefined;
+  if (target.hasPointerCapture(event.pointerId)) target.releasePointerCapture(event.pointerId);
+  const doubled = event.button === 0 && lastTap?.index === index && now - lastTap.time < 400;
+  if (event.button === 2 || doubled) {
+    let before = input[index];
+    const last = undoStack.at(-1);
+    // Fold the double tap's first half into one step: × then piece is one move.
+    if (doubled && lastTap.changed && last?.length === 1 && last[0].index === index) {
+      undoStack.pop(); before = last[0].before; input[index] = before;
+    }
+    lastTap = undefined;
+    applyStroke([{index, before, after: before === 1 ? -1 : 1}]);
+    return;
+  }
+  const before = input[index], changed = before !== 1;
+  if (changed) {
+    applyStroke([{index, before, after: before === 0 ? -1 : 0}]);
+    stroke = {pointer: event.pointerId, kind: 'cell', value: input[index], changes: undoStack.at(-1), seen: new Set([index]), keepPieces: true};
+  }
+  lastTap = {index, time: now, changed};
+}
+function renderRegions(reveal) {
+  const rooms = regionRooms();
+  const table = node('table', undefined, 'cell-board room-board region-board');
+  table.setAttribute('aria-label', artifact ? '色分けした領域の盤面' : '盤面プレビュー');
+  for (let r = 0; r < plan.rows; r++) {
+    const tr = node('tr');
+    for (let c = 0; c < plan.cols; c++) {
+      const index = r * plan.cols + c, region = rooms?.[r][c];
+      const value = reveal ? artifact.record.solution[r][c] : artifact ? input[index] : -1;
+      const td = node('td');
+      if (r === 0) td.classList.add('frame-top');
+      if (r === plan.rows - 1) td.classList.add('frame-bottom');
+      if (c === 0) td.classList.add('frame-left');
+      if (c === plan.cols - 1) td.classList.add('frame-right');
+      if (rooms) {
+        td.dataset.region = region;
+        for (const [side, dr, dc] of [['top', -1, 0], ['bottom', 1, 0], ['left', 0, -1], ['right', 0, 1]])
+          if (rooms[r+dr]?.[c+dc] !== region) td.classList.add(`room-${side}`);
+      }
+      td.append(regionButton(index, r, c, value, reveal, region));
+      tr.append(td);
+    }
+    table.append(tr);
+  }
+  $('board').replaceChildren(table);
+  updateRegionStatus(reveal);
+}
+function regionButton(index, r, c, value, reveal, region) {
+  const button = node('button', undefined, 'cell region-cell');
+  button.type = 'button'; button.dataset.cellIndex = index; button.disabled = !artifact || reveal;
+  if (region !== undefined) button.dataset.region = region;
+  const paint = value => {
+    button.dataset.value = value;
+    button.replaceChildren(...(value === 1 ? [node('span', undefined, 'piece')] : value === 0 ? [node('span', '×', 'region-mark')] : []));
+    button.setAttribute('aria-label', `${r+1}行${c+1}列${region === undefined ? '' : `（色${region+1}）`}: ${value === 1 ? 'コマ' : value === 0 ? '除外' : '空き'}`);
+  };
+  paint(value); button.dataset.target = index;
+  painters.set(index, value => {paint(value); updateRegionStatus();});
+  button.addEventListener('click', () => {
+    if (!pointerHandledClick(button)) applyStroke([{index, before: input[index], after: regionCycle(input[index])}]);
+  });
+  return button;
+}
+// Show local rule breaks among placed pieces; this never reveals the answer.
+function updateRegionStatus(reveal = showingAnswer) {
+  const rooms = regionRooms(), status = $('piece-status');
+  if (!rooms) {status.hidden = true; return;}
+  const values = reveal ? artifact.record.solution.flat() : input;
+  const pieces = values.flatMap((v, i) => v === 1 ? [[Math.floor(i / plan.cols), i % plan.cols, i]] : []);
+  const bad = new Set();
+  for (const [i, a] of pieces.entries()) for (const b of pieces.slice(i + 1)) {
+    if (a[0] === b[0] || a[1] === b[1] || rooms[a[0]][a[1]] === rooms[b[0]][b[1]]
+        || Math.max(Math.abs(a[0]-b[0]), Math.abs(a[1]-b[1])) <= 1) {bad.add(a[2]); bad.add(b[2]);}
+  }
+  for (const button of $('board').querySelectorAll('.region-cell'))
+    button.classList.toggle('conflict', !reveal && bad.has(Number(button.dataset.cellIndex)));
+  status.hidden = false;
+  status.textContent = `コマ ${pieces.length} / ${plan.rows}` + (reveal ? '' : bad.size ? '・同じ行・列・色にあるか、隣り合うコマがあります（赤枠）'
+    : pieces.length === plan.rows ? '・すべて置きました。「解答を確認」で確かめられます' : '');
+}
 function loopEdges() {
   const edges = [];
   const rows = plan.rows - Number(isCoupled()), cols = plan.cols - Number(isCoupled());
@@ -587,9 +682,9 @@ function chooseProfile(startRefresh = true, isolated = false) {
   if (!isolated) {clearTimeout(timer); ++revision;}
   profile = catalog.profiles.find(p => p.id === $('family').value);
   $('rows').value = profile.defaults.rows; $('cols').value = profile.defaults.cols;
-  $('rows').max = $('cols').max = profile.board.max_cells;
+  $('rows').max = $('cols').max = profile.id === 'regions' ? 9 : profile.board.max_cells;
   $('rows').min = profile.board.min_rows; $('cols').min = profile.board.min_cols;
-  $('size-note').textContent = `最大${profile.board.max_cells}セル。選ぶルールにより上限が下がります。大きさとルールによっては時間内に生成できません。Seedが同じでも、環境の変更をまたぐ一致は保証しません。`;
+  $('size-note').textContent = profile.id === 'regions' ? '4〜9の正方形の盤面です（行数と列数は同じ値になります）。色分けした領域は生成ごとに作られます。' : `最大${profile.board.max_cells}セル。選ぶルールにより上限が下がります。大きさとルールによっては時間内に生成できません。Seedが同じでも、環境の変更をまたぐ一致は保証しません。`;
   buildControls(); $('recipe-fields').disabled = false; if (startRefresh) refresh();
 }
 $('family').addEventListener('change', () => chooseProfile());
@@ -601,7 +696,11 @@ form.addEventListener('invalid', event => {
   const group = event.target.closest('.rule-group');
   if (group) group.open = true;
 }, true);
-form.addEventListener('input', () => {setUrlField('share-url', ''); $('share-status').textContent = ''; cancelPendingShare(); ++settingsRevision; clearTimeout(timer); ++revision; clearArtifact(); $('generate').disabled = true; $('retry-plan').hidden = true;
+form.addEventListener('input', event => {
+  // The placement board is square: keep the other side in step.
+  if (profile?.id === 'regions' && (event.target === $('rows') || event.target === $('cols')))
+    $(event.target === $('rows') ? 'cols' : 'rows').value = event.target.value;
+  setUrlField('share-url', ''); $('share-status').textContent = ''; cancelPendingShare(); ++settingsRevision; clearTimeout(timer); ++revision; clearArtifact(); $('generate').disabled = true; $('retry-plan').hidden = true;
   timer = setTimeout(refresh, 120);});
 function installPuzzle(request, result, restored = false) {
 $('retry-plan').hidden = true;
@@ -629,8 +728,8 @@ for (const clue of result.clues) {
   else continue;
   input[index] = value; fixed.add(index);
 }
-$('entry-note').textContent = isCoupled() ? 'セルは押すたびに 黒 → 白（・）→ 未入力、辺は 線あり → 線なし（×）→ 未入力。両方を入力してください。' : isLoop ? '辺を押すたびに 線あり → 線なし（×）→ 未入力。なぞると同じ状態で続けて引けます。' : 'マスを押すたびに 黒 → 白（・）→ 未入力。なぞると同じ色で続けて塗れます。';
-$('entry-help').textContent = '右クリックで逆順。矢印キーで移動、Space/Enterで切り替え。角に印のあるマス・辺は固定ヒントです。';
+$('entry-note').textContent = isRegions() ? 'タップで × を付け外し（なぞると続けて付けられます）。ダブルタップでコマを置く・取り除く。' : isCoupled() ? 'セルは押すたびに 黒 → 白（・）→ 未入力、辺は 線あり → 線なし（×）→ 未入力。両方を入力してください。' : isLoop ? '辺を押すたびに 線あり → 線なし（×）→ 未入力。なぞると同じ状態で続けて引けます。' : 'マスを押すたびに 黒 → 白（・）→ 未入力。なぞると同じ色で続けて塗れます。';
+$('entry-help').textContent = isRegions() ? '右クリックでもコマを置けます。矢印キーで移動、Space/Enterで 空き → × → コマ の順に切り替え。' : '右クリックで逆順。矢印キーで移動、Space/Enterで切り替え。角に印のあるマス・辺は固定ヒントです。';
 renderBoard(); renderGeneratedRules(request, result.clues); $('actions').hidden = false;
 document.body.classList.add('has-puzzle'); setMode('play');
 }
@@ -646,7 +745,9 @@ form.addEventListener('submit', async event => {
         $('status').textContent = messages.unconfirmed; return;
       }
       installPuzzle(request, result);
-      $('status').textContent = `生成しました。唯一解・ヒント既約性を検証済み。\n${result.clues.length}個のヒント / ` + (result.evidence.method === 'cp-sat'
+      $('status').textContent = result.evidence.method === 'region-search'
+        ? `生成しました。ヒントは色分けした領域だけです。\n領域を${result.evidence.attempts}回作り直し、ほかの置き方がないことを探索とソルバーの両方で確認しました。`
+        : `生成しました。唯一解・ヒント既約性を検証済み。\n${result.clues.length}個のヒント / ` + (result.evidence.method === 'cp-sat'
         ? `ソルバーで別解がないことを証明。${result.evidence.candidates}候補を探索。`
         : `${result.evidence.enumerated_boards}盤面を独立列挙して照合。`);
     } else $('status').textContent = messages[result.status] || `設定を確認してください。${result.message || ''}`;
@@ -679,11 +780,13 @@ $('next-step').addEventListener('click', () => {
 $('check').addEventListener('click', async () => {
   if (!artifact) return;
   cancelPendingShare();
-  if (input.includes(-1)) {$('answer-status').textContent = '未入力のマスまたは辺があります。'; return;}
+  if (!isRegions() && input.includes(-1)) {$('answer-status').textContent = '未入力のマスまたは辺があります。'; return;}
   form.inert = $('board').inert = $('answer-buttons').inert = true;
   $('answer-status').textContent = 'サーバーでルールとヒントを確認中…';
   try {
-    const answer = isCoupled() ? {cells: input.slice(0, plan.rows*plan.cols), edges: input.slice(plan.rows*plan.cols)} : [...input];
+    // Unmarked cells of a placement board simply hold no piece.
+    const answer = isCoupled() ? {cells: input.slice(0, plan.rows*plan.cols), edges: input.slice(plan.rows*plan.cols)}
+      : isRegions() ? input.map(value => Number(value === 1)) : [...input];
     const result = await post('/api/check', {format: isCoupled() ? 'puzzle-box/web-answer-v2' : 'puzzle-box/web-answer-v1', request: artifact.request, clues: artifact.clues, answer});
     $('answer-status').textContent = result.status === 'ok' && typeof result.correct === 'boolean'
       ? (result.correct ? '正解です。すべてのルールとヒントを満たしています。' : 'まだ正解ではありません。ルールとヒントを確認してください。')

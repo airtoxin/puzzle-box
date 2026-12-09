@@ -6,6 +6,8 @@ const renderers = {
     channels: {answer: 'binary-edges', 'cell-counts': 'cell-edge-counts', 'edge-givens': 'edge-givens'}},
   coupled: {topology: 'rectangular-cell-centers', maxCells: 9, minSide: 2, required: ['answer-cells', 'answer-edges'],
     channels: {'answer-cells': 'binary-cells', 'answer-edges': 'binary-edges', givens: 'cell-givens', 'edge-givens': 'edge-givens'}},
+  regions: {topology: 'rectangular-cells', maxCells: 81, minSide: 4, required: ['answer', 'regions'],
+    channels: {answer: 'binary-cells', regions: 'cell-regions'}},
 };
 // These are browser capabilities, not server declarations. A known channel
 // alone is insufficient if a selected clue needs a different, missing channel.
@@ -13,6 +15,7 @@ const clueChannels = {
   shading: {cell: 'givens', 'row-count': 'row-counts', 'column-count': 'column-counts'},
   slitherlink: {'cell-count': 'cell-counts', edge: 'edge-givens'},
   coupled: {black: 'givens', edge: 'edge-givens'},
+  regions: {regions: 'regions'},
 };
 export class UnsupportedUiError extends Error {}
 // Called after assertRenderablePlan: each returned clue must be one the user
@@ -23,6 +26,30 @@ export function assertRenderableClues(clues, plan, request) {
   if (!Array.isArray(clues) || clues.some(clue => !clue || typeof clue.type !== 'string'
       || !Object.hasOwn(supported, clue.type) || !request.clue_kinds.includes(clue.type)
       || !channels.has(supported[clue.type]))) throw new UnsupportedUiError();
+  if (request.family === 'regions') {
+    // The generated layout is the whole clue: one square partition into
+    // exactly n connected regions, labelled in first-cell order.
+    if (clues.length !== 1 || plan.rows !== plan.cols || Object.keys(clues[0]).sort().join(',') !== 'rooms,type') throw new UnsupportedUiError();
+    const rooms = clues[0].rooms, canonical = canonicalRooms(rooms, plan.rows, plan.cols);
+    if (JSON.stringify(canonical) !== JSON.stringify(rooms) || new Set(rooms.flat()).size !== plan.rows
+        || !regionsConnected(rooms)) throw new UnsupportedUiError();
+  }
+}
+function regionsConnected(rooms) {
+  const rows = rooms.length, cols = rooms[0].length, seen = new Set();
+  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+    if (seen.has(r * cols + c)) continue;
+    if ([...seen].some(i => rooms[Math.floor(i / cols)][i % cols] === rooms[r][c])) return false;
+    const todo = [[r, c]];
+    while (todo.length) {
+      const [a, b] = todo.pop();
+      if (seen.has(a * cols + b)) continue;
+      seen.add(a * cols + b);
+      for (const [x, y] of [[a-1,b],[a+1,b],[a,b-1],[a,b+1]])
+        if (rooms[x]?.[y] === rooms[r][c] && !seen.has(x * cols + y)) todo.push([x, y]);
+    }
+  }
+  return true;
 }
 function checkedGrid(value, rows, cols, maximum, nullable = false) {
   if (!Array.isArray(value) || value.length !== rows || value.some(row => !Array.isArray(row)

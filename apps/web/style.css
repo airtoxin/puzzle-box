@@ -581,3 +581,22 @@ body:not(.has-puzzle) #to-play {display:none;}
 }
 #entry-help {margin:2px 0 0; text-align:center; font-size:.72rem;}
 @media(hover:none) {#entry-help {display:none;}}
+
+/* Placement board: soft region colors, × for excluded cells, a round piece. */
+.region-board td[data-region="0"] {--region:#f6c89f;}
+.region-board td[data-region="1"] {--region:#a8dccf;}
+.region-board td[data-region="2"] {--region:#cdb4e6;}
+.region-board td[data-region="3"] {--region:#f4a7a0;}
+.region-board td[data-region="4"] {--region:#a9bdf0;}
+.region-board td[data-region="5"] {--region:#f7e39a;}
+.region-board td[data-region="6"] {--region:#a6daf2;}
+.region-board td[data-region="7"] {--region:#c4e3a3;}
+.region-board td[data-region="8"] {--region:#efbcd9;}
+.region-board .region-cell, .region-board .region-cell[data-value] {background:var(--region, #eef0e7); color:#3b544b; display:grid; place-items:center;}
+.region-board .region-cell[data-value="0"]::before {content:none;}
+.region-board .region-mark {font-size:1.35em; font-weight:800; line-height:1; color:rgba(33,60,51,.72);}
+.region-board .piece {width:62%; height:62%; border-radius:50%; background:#213c33; box-shadow:inset 0 0 0 3px #213c33, inset 0 0 0 6px #fffefa;}
+.region-board .region-cell.conflict {box-shadow:inset 0 0 0 3px #c0392b;}
+.region-board .region-cell:enabled {touch-action:manipulation;}
+.fit-board.region-board .region-cell:enabled {touch-action:none;}
+#piece-status {margin:6px 0 0; text-align:center; font-weight:650;}

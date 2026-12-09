@@ -3,7 +3,7 @@ import json
 from typing import Any
 
 from puzzle import Cell
-from puzzle_defs import ShadingRecipe, SlitherlinkRecipe, YajilinRecipe
+from puzzle_defs import RegionPlacementRecipe, ShadingRecipe, SlitherlinkRecipe, YajilinRecipe
 from generator.search import DEFAULT_MAX_CANDIDATES
 from analyze_shading import full_clues as shading_full_clues
 from generate_shading import _read_record as read_shading_record, clue_record as shading_clue_record
@@ -25,6 +25,12 @@ def same_json(left: Any, right: Any) -> bool:
 def _evidence_ok(status: str, evidence: Any, recipe: Any) -> bool:
     if type(evidence) is not dict:
         return False
+    if isinstance(recipe, RegionPlacementRecipe):
+        attempts = evidence.get('attempts')
+        if evidence.get('method') != 'region-search' or type(attempts) is not int or attempts < 0: return False
+        if status == 'ok':
+            return set(evidence) == {'method', 'attempts', 'unique', 'irreducible'} and evidence['unique'] is True and evidence['irreducible'] is True
+        return status == 'search_exhausted' and set(evidence) == {'method', 'attempts'}
     if isinstance(recipe, ShadingRecipe):
         if evidence.get('method') != 'cp-sat': return False
         count = evidence.get('candidates')
@@ -55,6 +61,9 @@ def _evidence_ok(status: str, evidence: Any, recipe: Any) -> bool:
 
 def _record_ok(response: dict[str, Any], request: Request) -> bool:
     recipe, record = request.recipe, response.get('record')
+    if isinstance(recipe, RegionPlacementRecipe):
+        from web_regions import record_ok
+        return record_ok(response, request)
     if type(record) is not dict or type(response.get('clues')) is not list:
         return False
     # Bound both lists before invoking any record reader.
